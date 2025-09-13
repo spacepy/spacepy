@@ -50,6 +50,8 @@ plotting and reading files with non-MJD timestamps.
 (untrapped) proton spectra to have the same number of energy
 points. Thanks Sammy Dabbas.
 
+Fixed errors when trying to load `.pybats.ram.PlasmaBoundary` files.
+
 Other changes
 *************
 The IGRF provided with SpacePy (used in the default spacepy backend for
