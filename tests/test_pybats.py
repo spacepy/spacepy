@@ -1254,7 +1254,7 @@ class RamTests(unittest.TestCase):
         self.bplas_test = os.path.join(spacepy_testing.datadir, 'pybats_test',
                                        'bound_plasma_t000030.out')
         self.bpgroup_test = os.path.join(spacepy_testing.datadir,
-                                         'pybats_test/')
+                                         'pybats_test', '')
 
     def tearDown(self):
         super(RamTests, self).tearDown()
@@ -1450,11 +1450,18 @@ class RamTests(unittest.TestCase):
         self.assertTrue(isinstance(result[2], matplotlib.collections.QuadMesh))
         self.assertTrue(isinstance(result[3], matplotlib.colorbar.Colorbar))
 
+        result = bnd.add_ltut('RhoH', dolog=True)
+        self.assertTrue(isinstance(result[0], plt.Figure))
+        self.assertTrue(isinstance(result[1], plt.Axes))
+        self.assertTrue(isinstance(result[2], matplotlib.collections.QuadMesh))
+        self.assertTrue(isinstance(result[3], matplotlib.colorbar.Colorbar))
+
         # Remove extra boundary files.
         for i in range(3):
             filename = os.path.join(spacepy_testing.datadir, 'pybats_test/'
                                     f"bound_plasma_t{30*(i+2):06d}.out")
             os.remove(filename)
+
 
 if __name__ == '__main__':
     unittest.main()
