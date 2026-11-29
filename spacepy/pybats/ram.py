@@ -935,6 +935,10 @@ class PlasmaBoundary(PbData):
     '''
     Opens an ascii-format boundary file written from
     IM_wrapper.f90:IM_put_from_gm in the coupled SWMF-RAM-SCB model.
+
+    .. versionchanged:: 0.8.0
+
+        Fixed longstanding errors in this class.
     '''
 
     def __init__(self, filename, time=None, *args, **kwargs):
@@ -1072,9 +1076,9 @@ class BoundaryGroup(PbData):
         self._y = np.arange(0, 26) - 0.5
         self._lt_labels = ['Dusk', 'Midnight', 'Dawn']
         self._yticks = [6.0, 12.0, 18.0]
-        self._dtime = self['time'][-1] - self['time'][-2]  # Time between files
         self._zlims = {'p': [0, 40], 'R': [0, 8], 'r': [0, 60], 'n': [0, 8]}
-        self._ptime = np.append(self['time'], self['time'][-1] + self._dtime)
+        dtime = self['time'][-1] - self['time'][-2]  # Time between files
+        self._ptime = np.append(self['time'], self['time'][-1] + dtime)
 
     def add_ltut(self, var, target=None, loc=111, cmap='inferno', zlim=None,
                  add_cbar=True, clabel=None, xlabel='full', title=None,
