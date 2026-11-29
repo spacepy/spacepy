@@ -1090,21 +1090,51 @@ class BoundaryGroup(PbData):
         Figure, Axes, Mesh, and ColorBar objects used (if add_cbar is set to
         **False**, the returned ColorBar object is simply set to **False**.)
 
-        ========== =======================================================
-        Kwarg      Description
-        ========== =======================================================
-        target     Select plot destination.  Defaults to new figure/axis.
-        loc        The location of any generated subplots.  Default is 111.
-        add_cbar   Toggles the automatic colorbar.  Default is**True**.
-        cmap       Selects Matplotlib color table.  Defaults to *inferno*.
-        zlim       Limits for z-axis.  Defaults to best-guess.
-        clabel     Sets colorbar label.  Defaults to *var* units.
-        xlabel     Sets x-axis labels, use 'full', 'ticks', or **None**.
-        title      Sets axis title; defaults to **None**.
-        grid       Show white dotted grid?  Defaults to **True**
-        ntick      Number of attempted cbar ticks.  Defaults to 5.
-        dolog      Turn on logarithmic normalization.
-        ========== =======================================================
+        Parameters
+        ==========
+        var : str
+            Name of variable to plot.
+
+        Other Parameters
+        ================
+        target : Figure or Axes
+            If None (default), a new figure is generated from scratch.
+            If a matplotlib Figure object, a new axis is created
+            to fill that figure.
+            If a matplotlib Axes object, the plot is placed
+            into that axis.
+        loc : int, default 111
+            Use to specify the subplot placement of the axis
+            (e.g. loc=212, etc.) Used if `target` is a Figure or None.
+            Default 111 (single plot).
+        add_cbar : Bool, default True
+            Toggles the automatic colorbar.
+        cmap : str, default "inferno"
+            Selects Matplotlib color table.
+        zlim : list or array
+            Limits for z-axis.  Defaults to best-guess.
+        clabel : str
+            Sets colorbar label.  Defaults to *var* units.
+        xlabel : str, default 'full'
+            Sets x-axis labels, use 'full', 'ticks', or **None**.
+        title : str, default None
+            Sets axis title; None sets no title.
+        grid : bool, default True
+            Show white dotted grid.
+        ntick: int, default 5
+            Number of attempted cbar ticks.
+        dolog : bool, default False
+
+                .. versionadded:: 0.8.0
+
+            Turn on logarithmic normalization.
+
+        Returns
+        =======
+        fig : matplotlib figure object
+        ax : matplotlib axes object containing the contour object
+        cont : matplotlib contour object
+        cbar : matplotlib colorbar object
 
         '''
 
