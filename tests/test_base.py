@@ -223,6 +223,140 @@ class SpacepyConfigTests(unittest.TestCase):
         finally:
             shutil.rmtree(td)
 
+    def testWriteDefaultsLastSection(self):
+        """Test _write_defaults where the section is the last in the file"""
+        td = tempfile.mkdtemp()
+        configfile = os.path.join(td, 'spacepy.rc')
+        expected = ['[spacepy]\n',
+                    'some sample text\n',
+                    f'#SpacePy {spacepy.__version__} default test entry: value\n',
+                    '#test entry: value\n']
+        try:
+            with open(configfile, 'w') as cf:
+                cf.write('[spacepy]\n')
+                cf.write('some sample text\n')
+            spacepy._write_defaults(configfile, {"test entry": "value"})
+            with open(configfile, 'r') as cf:
+                actual_lines = cf.readlines()
+            self.assertEqual(expected, actual_lines)
+        finally:
+            shutil.rmtree(td)
+
+    def testWriteDefaultsKeepsExistingValues(self):
+        """Test _write_defaults keeps the section header and user values"""
+        td = tempfile.mkdtemp()
+        configfile = os.path.join(td, 'spacepy.rc')
+        expected = ['[spacepy]\n',
+                    'ncpus = 4\n',
+                    f'#SpacePy {spacepy.__version__} default another entry: 1\n',
+                    '#another entry: 1\n',
+                    f'#SpacePy {spacepy.__version__} default test entry: value\n',
+                    '#test entry: value\n']
+        try:
+            with open(configfile, 'w') as cf:
+                cf.write('[spacepy]\n')
+                cf.write('ncpus = 4\n')
+            spacepy._write_defaults(configfile, {"test entry": "value",
+                                                 "another entry": 1})
+            with open(configfile, 'r') as cf:
+                actual_lines = cf.readlines()
+            self.assertEqual(expected, actual_lines)
+        finally:
+            shutil.rmtree(td)
+
+    def testWriteDefaultsNoTrailingNewline(self):
+        """Test _write_defaults with a section header and no final newline"""
+        td = tempfile.mkdtemp()
+        configfile = os.path.join(td, 'spacepy.rc')
+        expected = ['[spacepy]\n',
+                    f'#SpacePy {spacepy.__version__} default test entry: value\n',
+                    '#test entry: value\n']
+        try:
+            with open(configfile, 'w') as cf:
+                cf.write('[spacepy]')
+            spacepy._write_defaults(configfile, {"test entry": "value"})
+            with open(configfile, 'r') as cf:
+                actual_lines = cf.readlines()
+            self.assertEqual(expected, actual_lines)
+        finally:
+            shutil.rmtree(td)
+
+    def testWriteDefaultsHeaderTrailingWhitespace(self):
+        """Test _write_defaults with whitespace after the section header"""
+        td = tempfile.mkdtemp()
+        configfile = os.path.join(td, 'spacepy.rc')
+        expected = ['[spacepy] \n',
+                    f'#SpacePy {spacepy.__version__} default test entry: value\n',
+                    '#test entry: value\n']
+        try:
+            with open(configfile, 'w') as cf:
+                cf.write('[spacepy] \n')
+            spacepy._write_defaults(configfile, {"test entry": "value"})
+            with open(configfile, 'r') as cf:
+                actual_lines = cf.readlines()
+            self.assertEqual(expected, actual_lines)
+        finally:
+            shutil.rmtree(td)
+
+    def testWriteDefaultsNoSection(self):
+        """Test _write_defaults where the file has no spacepy section"""
+        td = tempfile.mkdtemp()
+        configfile = os.path.join(td, 'spacepy.rc')
+        expected = ['[test section]\n',
+                    'x = 1\n',
+                    '[spacepy]\n',
+                    f'#SpacePy {spacepy.__version__} default test entry: value\n',
+                    '#test entry: value\n']
+        try:
+            with open(configfile, 'w') as cf:
+                cf.write('[test section]\n')
+                cf.write('x = 1')  # no trailing newline, either
+            spacepy._write_defaults(configfile, {"test entry": "value"})
+            with open(configfile, 'r') as cf:
+                actual_lines = cf.readlines()
+            self.assertEqual(expected, actual_lines)
+        finally:
+            shutil.rmtree(td)
+
+    def testWriteDefaultsIdempotent(self):
+        """Test _write_defaults twice leaves the file unchanged"""
+        td = tempfile.mkdtemp()
+        configfile = os.path.join(td, 'spacepy.rc')
+        try:
+            with open(configfile, 'w') as cf:
+                cf.write('[spacepy]\n')
+            spacepy._write_defaults(configfile, {"test entry": "value"})
+            with open(configfile, 'r') as cf:
+                first = cf.read()
+            spacepy._write_defaults(configfile, {"test entry": "value"})
+            with open(configfile, 'r') as cf:
+                second = cf.read()
+            self.assertEqual(first, second)
+        finally:
+            shutil.rmtree(td)
+
+    def testReadConfigKeepsUserValues(self):
+        """Test that a value set by the user survives the next _read_config"""
+        td = tempfile.mkdtemp()
+        configfile = os.path.join(td, 'spacepy.rc')
+        try:
+            open(configfile, 'w').close()
+            spacepy._read_config(configfile)
+            # The file SpacePy just created has to be readable as itself
+            with open(configfile, 'r') as cf:
+                self.assertIn('[spacepy]', cf.read())
+            # A user setting a value in that file must keep it
+            with open(configfile, 'a') as cf:
+                cf.write('ncpus = 4\n')
+            spacepy._read_config(configfile)
+            self.assertEqual(4, spacepy.config['ncpus'])
+            # ...and it has to still be there for the next session
+            spacepy._read_config(configfile)
+            self.assertEqual(4, spacepy.config['ncpus'])
+        finally:
+            shutil.rmtree(td)
+            spacepy._read_config(spacepy.rcfile)  # Restore the previous config
+
     def testReadConfigError(self):
         """Test generic error cp for _read_config"""
         td = tempfile.mkdtemp()

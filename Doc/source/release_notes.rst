@@ -46,6 +46,17 @@ Major bugfixes
 Several small issues in `~spacepy.ae9ap9` were fixed, relating to
 plotting and reading files with non-MJD timestamps.
 
+The :doc:`configuration file <configuration>` was corrupted on import
+whenever its ``[spacepy]`` section was the last section in the file and
+a default value was missing from it. That is the state of a
+newly-created file, and of every user's file after a release that adds
+a configuration option, so the section header and the user's own
+settings were replaced by the new default lines. A configuration file
+whose section header had trailing whitespace, or no newline at the end
+of the file, raised ``UnboundLocalError`` during import. Both are
+fixed, so settings such as ``ncpus`` now persist from one session to
+the next (`#835 <https://github.com/spacepy/spacepy/issues/835>`_).
+
 Other changes
 *************
 The IGRF provided with SpacePy (used in the default spacepy backend for
