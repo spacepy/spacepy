@@ -268,22 +268,30 @@ def _write_defaults(rcfile, defaults, section='spacepy'):
     try:
         rclines = f.readlines()
         writeme = list(defaults)
-        #Places where sections start
+        #Places where sections start. configparser also accepts trailing
+        #whitespace and a final line with no newline, so accept them here;
+        #otherwise a file that reads fine looks like it has no sections.
         secidx = [i for i in range(len(rclines))
-                  if re.match(r"^\[[^\[\]]*\]\n$", rclines[i])]
+                  if re.match(r"^\s*\[[^\[\]]*\]\s*$", rclines[i])]
+        header = '[{section}]'.format(section=section)
         #Line containing the start of this section
         thissec = next((i for i in secidx
-                        if rclines[i] == '[{section}]\n'.format(
-                                section=section)), -1)
-        if thissec != -1: #this section exists, read it
-            #Find the line that starts the next section
+                        if rclines[i].strip() == header), -1)
+        if thissec == -1: #no such section, so create one at the end
+            insert = len(rclines)
+            newline = [header + '\n']
+        else: #this section exists, read it
+            #Find the line that starts the next section. If this is the
+            #last section, insert at the end of the file: None would slice
+            #the entire list and replace it, discarding the file contents.
             nextsecidx = secidx.index(thissec) + 1
             if nextsecidx < len(secidx):
-                nextsec = secidx[nextsecidx]
+                insert = secidx[nextsecidx]
             else:
-                nextsec = None
+                insert = len(rclines)
+            newline = []
             #Read only this section for lines matching default values
-            for l in rclines[thissec:nextsec]:
+            for l in rclines[thissec:insert]:
                 #For each key, does the line match, commented or not?
                 for k in writeme:
                     if re.match(r'(#\s?)?{key}\s?[:=]'.format(key=k),
@@ -291,17 +299,22 @@ def _write_defaults(rcfile, defaults, section='spacepy'):
                         writeme.remove(k)
                         break
         #This is what we'll actually write to the file
-        writeme_verb = [f"#SpacePy {__version__} default {k}: {defaults[k]}\n"
-                        f"#{k}: {defaults[k]}\n"
-                        for k in sorted(writeme)]
+        newline.extend(f"#SpacePy {__version__} default {k}: {defaults[k]}\n"
+                       f"#{k}: {defaults[k]}\n"
+                       for k in sorted(writeme))
+        #Appending to a last line with no newline would run into it
+        if insert == len(rclines) and rclines \
+           and not rclines[-1].endswith('\n'):
+            rclines[-1] += '\n'
         #Add writeme to end of this section
-        rclines[nextsec:nextsec] = writeme_verb
-        #Write the new contents
+        rclines[insert:insert] = newline
+        #Write the new contents. The file was opened for updating, not
+        #truncating, so remove anything left past the new end.
         f.seek(0)
         f.writelines(rclines)
+        f.truncate()
     finally:
         f.close()
-
 
 # import some settings
 def _read_config(rcfile):
