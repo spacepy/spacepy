@@ -314,5 +314,6 @@ linkcheck_ignore = [
     r'https://.*.sourceforge.org/',  # 403
     r'http://spacepy.lanl.gov/',  # is no more, move these resources later
     r'https://stackoverflow.com/',  # 403
+    r'https://.*.startifact.com/',  # expired cert
     r'https://web.archive.org/',  # rate limited
 ]
