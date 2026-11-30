@@ -7,6 +7,7 @@ import datetime as dt
 
 import numpy as np
 import scipy.io
+import matplotlib.pyplot as plt
 
 import spacepy.datamodel as dm
 import spacepy.time as spt
@@ -115,7 +116,7 @@ def viz_young_comp():
     Create a quick-look plot of % O+ as calculated by Young et al. for
     various values of Kp and F10.7.  No input arguments are taken.
     '''
-    import matplotlib.pyplot as plt
+
     from matplotlib.ticker import MultipleLocator
 
     kp = np.arange(0, 9.1, 0.1)
@@ -149,7 +150,6 @@ def viz_egrid(nE=36, lb=0.1, ew=3E-2, power=1.27):
     Vizualize the RAM-SCB energy grid.  All kwargs correspond to those used by
     :func:`gen_egrid`.
     '''
-    import matplotlib.pyplot as plt
 
     ecent, ebound, ewidth = gen_egrid(nE, lb, ew, power)
     y = np.zeros(len(ecent))
@@ -484,7 +484,7 @@ class EfieldFile(PbData):
         title : string
            A string title to set at the top of the plot.  Defaults to "Noon".
         '''
-        import matplotlib.pyplot as plt
+
         from matplotlib.colors import Normalize
         from matplotlib.ticker import MultipleLocator
 
@@ -804,7 +804,6 @@ class RamSat(PbData):
             Convenient for stacking flux plots on each other.
         """
 
-        import matplotlib.pyplot as plt
         from matplotlib.colors import LogNorm
         from matplotlib.ticker import (FuncFormatter, LogLocator,
                                        LogFormatterMathtext)
@@ -889,7 +888,7 @@ class RamSat(PbData):
             7: H+ flux color bar
             8: O+ flux color bar
         """
-        import matplotlib.pyplot as plt
+
         import matplotlib.gridspec as gridspec
 
         fig = plt.figure(figsize=(11, 7))
@@ -1138,7 +1137,7 @@ class BoundaryGroup(PbData):
 
         '''
 
-        import matplotlib.pyplot as plt
+        from matplotlib.colors import LogNorm, Normalize
         from matplotlib.ticker import MultipleLocator, LogLocator
 
         fig, ax = set_target(target, loc=loc)
@@ -1153,11 +1152,12 @@ class BoundaryGroup(PbData):
         if dolog and zlim[0] == 0:
             zlim[0] = 0.01
 
-        norm = 'log' if dolog else None
+        vrng = {'vmin': zlim[0], 'vmax': zlim[-1]}
+        norm = LogNorm(**vrng) if dolog else Normalize(**vrng)
 
         # Create plot:
-        mesh = ax.pcolormesh(self._ptime, self._y, self[var], norm=norm,
-                             cmap=cmap, vmin=zlim[0], vmax=zlim[-1])
+        mesh = ax.pcolormesh(self._ptime, self._y, self[var],
+                             norm=norm, cmap=cmap)
         # Use LT ticks and markers on y-axis:
         ax.set_yticks(self._yticks)
         ax.set_yticklabels(self._lt_labels)
@@ -1537,7 +1537,7 @@ class BoundaryFluxFile(object):
         '''
         A quick plot of input flux on a fresh axis.
         '''
-        import matplotlib.pyplot as plt
+
         from matplotlib.colors import LogNorm
         from matplotlib.ticker import LogLocator, LogFormatterMathtext
         fig = plt.figure()
@@ -1798,7 +1798,6 @@ class IonoPotScb(PbData):
 
         '''
 
-        import matplotlib.pyplot as plt
         from matplotlib.colors import Normalize
         from matplotlib.ticker import MultipleLocator
 
@@ -2163,7 +2162,7 @@ class GeoMltFile(object):
           A matplotlib subplot object on which to plot.
 
         '''
-        import matplotlib.pyplot as plt
+
         from matplotlib.colors import LogNorm
         from matplotlib.ticker import LogLocator, LogFormatterMathtext
 
