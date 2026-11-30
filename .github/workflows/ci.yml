@@ -370,7 +370,7 @@ jobs:
         cd Doc
         . ${HOME}/cdf/bin/definitions.B
         make html | tee doc_log.txt
-        if ( tail -n 20 doc_log.txt | grep -E -q 'build succeeded, [0-9]+ warnings' ); then
+        if ( tail -n 20 doc_log.txt | grep -E -q 'build succeeded, [0-9]+ warning' ); then
             exit 1
         fi
         # only do the link checks once
