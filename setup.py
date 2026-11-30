@@ -292,7 +292,7 @@ class build_ext(_build_ext):
                 comp.link_shared_lib(objects, 'spacepy', libraries=['m'],
                                      output_dir=outdir)
             return libpath
-        except:
+        except Exception:
             if release_build:
                 raise
             warnings.warn(

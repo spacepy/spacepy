@@ -108,7 +108,7 @@ def get_omni(ticks, dbase='QDhourly', **kwargs):
     if not isinstance(ticks, spt.Ticktock):
         try:
             ticks = spt.Ticktock(ticks, 'UTC')
-        except:
+        except Exception:
             raise TypeError('get_omni: Input times must be a Ticktock object or a list of datetime objects')
 
     if not dbase in dbase_options:
@@ -150,7 +150,7 @@ def get_omni(ticks, dbase='QDhourly', **kwargs):
                     try:
                         omniout[key] = dmarray(np.interp(ticks.RDT, data['RDT'], data[key], left=np.nan, right=np.nan))
                         omniout[key].attrs = dmcopy(data[key].attrs)
-                    except:
+                    except Exception:
                         try:
                             omniout[key] = dmfilled([len(ticks.RDT), data[key].shape[1]], fillval=np.nan, attrs=dmcopy(data[key].attrs))
                             for col in range(data[key].shape[1]):
@@ -181,7 +181,7 @@ def get_omni(ticks, dbase='QDhourly', **kwargs):
             for kk, value in hf[key].attrs.items():
                 try:
                     out[kk] = value
-                except:
+                except Exception:
                     pass
         return out
 
