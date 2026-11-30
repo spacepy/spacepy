@@ -937,7 +937,8 @@ class PlasmaBoundary(PbData):
 
     .. versionchanged:: 0.8.0
 
-        Fixed longstanding errors in this class.
+        Fixed longstanding error preventing this class from reading files
+        successfully; can be used again.
     '''
 
     def __init__(self, filename, time=None, *args, **kwargs):
@@ -1084,10 +1085,7 @@ class BoundaryGroup(PbData):
                  grid=True, ntick=5, dolog=False):
         '''
         Plot variable *var* as a contour against local time (y-axis) and
-        universal time (x-axis) using the PyBats *target* method of other
-        standard plotting methods.  Four items are returned: the Matplotlib
-        Figure, Axes, Mesh, and ColorBar objects used (if add_cbar is set to
-        **False**, the returned ColorBar object is simply set to **False**.)
+        universal time (x-axis).
 
         Parameters
         ==========
@@ -1104,7 +1102,7 @@ class BoundaryGroup(PbData):
             into that axis.
         loc : int, default 111
             Use to specify the subplot placement of the axis
-            (e.g. loc=212, etc.) Used if `target` is a Figure or None.
+            (e.g. loc=212, etc.) Used if ``target`` is a Figure or None.
             Default 111 (single plot).
         add_cbar : Bool, default True
             Toggles the automatic colorbar.
