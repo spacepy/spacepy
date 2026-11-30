@@ -510,6 +510,21 @@ class CTransReuseTests(unittest.TestCase):
                 itol=itol)
             return (numpy.asarray(out), WrappedCTrans.call_count)
 
+    def test_itol_omitted_uses_documented_default(self):
+        """omitting itol uses the documented default of one second"""
+        # 0 fresh; 0.5 reuses 0 (within one second); 2 fresh
+        out, n = self._run([0, 0.5, 2], None)
+        self.assertEqual(n, 2)
+
+    def test_no_itol_no_defaults(self):
+        """convert_multitime works with neither itol nor defaults"""
+        times = [dt.datetime(2020, 1, 1) + dt.timedelta(seconds=s)
+                 for s in (0, 60, 120)]
+        pos = numpy.tile([10000., 2000., 3000.], (len(times), 1))
+        out = ctrans.convert_multitime(
+            pos, spacepy.time.Ticktock(times, 'UTC'), 'ECIMOD', 'GEO')
+        self.assertEqual((len(times), 3), numpy.shape(out))
+
     def test_itol0_builds_one_per_unique_time(self):
         """itol=0 builds one CTrans per unique time"""
         out, n = self._run([0, 1, 2, 3], 0)
