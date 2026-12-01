@@ -5,14 +5,15 @@ Ionosphere-Thermosphere Model (GITM), one of the choices for the UA module
 in the SWMF.
 '''
 
-# Global imports:
 import datetime
 import glob
-import numpy as np
 import struct
+import typing
 
+import numpy as np
 from spacepy.pybats import PbData
 from spacepy.datamodel import dmarray
+
 
 class GitmBin(PbData):
     '''
@@ -24,6 +25,9 @@ class GitmBin(PbData):
     dimension that has only one value will have that dimension removed from the
     final arrays (e.g., a 2D cut through a single altitude will have the 
     altitude dimension removed; the final arrays will be lon X lat only.)
+
+    .. versionchanged:: 0.8.0
+        Add support for multiple files and for reading requested variables only.
     '''
 
     def __init__(self, filenames, varlist=None, degrees=False, *args, **kwargs):
@@ -32,25 +36,33 @@ class GitmBin(PbData):
 
         Parameters
         ==========
-            filenames (str/list-like): Path(s) of GITM files to read. Works for one or
-                multiple. Can also be a globbed path, like
-                '/path/to/run/data/3DALL*.bin'. Cannot mix output types!
-            varlist (list-like): Indices of the variables to read. Must be int's.
-                Default=None, and all variables are read.
+        filenames : str or sequence
+            Path(s) of GITM files to read. Works for one or multiple. Can
+            also be a globbed path, like '/path/to/run/data/3DALL*.bin'.
+            Cannot mix output types!
+        varlist : sequence of int, default ``None``
+            Indices of the variables to read. Default: read all variables.
+
+        Other Parameters
+        ================
+        degrees : bool, default ``False``
+            Create versions of lot/lon in degrees; see `calc_deg`.
+
+        Notes
+        =====
+        All other arguments are passed through to `~.pybats.PbData`.
 
         Examples
         ========
-            (to read all variables):
+        (to read all variables):
             
-            > data = gitm.GitmBin('path/to/file/3DALL_t123_000.bin')
+        >>> data = gitm.GitmBin('path/to/file/3DALL_t123_000.bin')
 
-            (to read select variables):
+        (to read select variables):
             
-            > data = gitm.GitmBin('path/to/file/3DALL_*.bin', varlist=[0,1,2,34])
-
-
+        >>> data = gitm.GitmBin('path/to/file/3DALL_*.bin', varlist=[0,1,2,34])
         """
-        super(GitmBin, self).__init__(*args, **kwargs) # Init as PbData.
+        super().__init__(*args, **kwargs)
 
         # Can accept single/multiple files. sanitize this:
         if isinstance(filenames, str):
@@ -58,9 +70,11 @@ class GitmBin(PbData):
 
         self.attrs['files'] = filenames
 
-        # If varlist is just an int, we can handle it
-        if isinstance(varlist, int):
-            varlist = [varlist]
+        if varlist is not None:
+            try:
+                varlist = list(varlist)
+            except TypeError:
+                varlist = [varlist]
 
         # Read first header. Puts attrs into self
         self._read_header(varlist=varlist)
@@ -73,7 +87,7 @@ class GitmBin(PbData):
     def __repr__(self):
         return 'GITM binary output file %s' % (self.attrs['file'])
 
-    def _readbin(self, varlist: list[int]=None):
+    def _readbin(self, varlist: typing.Sequence[int]=None):
         '''
         Read binary file; should only be called upon instantiation.
         '''
@@ -146,11 +160,11 @@ class GitmBin(PbData):
         
         This will let us pre-allocate the arrays to hold the data
 
+
         Parameters
         ==========
-            varlist (list): list of indices of variables to read. Default=None, 
-                which reads all variables
-        
+        varlist : sequence of int, default ``None``
+            Indices of the variables to read. Default: read all variables.
         """
     
         with open(self.attrs['files'][0], 'rb') as file:
