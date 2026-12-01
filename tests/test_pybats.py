@@ -1312,6 +1312,10 @@ class TestGitm(unittest.TestCase):
             [dt.datetime(2024, 5, 10, 15, 30, 1),
              dt.datetime(2024, 5, 10, 15, 32, 3)],
         )
+        self.assertEqual(
+            '<GitmBin: files 2DANC_t240510_153001.bin, 2DANC_t240510_153203.bin>',
+            repr(f2ds)
+        )
 
 
 

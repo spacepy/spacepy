@@ -7,6 +7,7 @@ in the SWMF.
 
 import datetime
 import glob
+import os.path
 import struct
 import typing
 
@@ -27,7 +28,8 @@ class GitmBin(PbData):
     altitude dimension removed; the final arrays will be lon X lat only.)
 
     .. versionchanged:: 0.8.0
-        Add support for multiple files and for reading requested variables only.
+        Add support for multiple files and for reading requested variables
+        only. ``attrs['file']`` has been replaced by ``attrs['files']``.
     '''
 
     def __init__(self, filenames, varlist=None, degrees=False, *args, **kwargs):
@@ -85,7 +87,10 @@ class GitmBin(PbData):
             self.calc_deg()
 
     def __repr__(self):
-        return 'GITM binary output file %s' % (self.attrs['file'])
+        return "<GitmBin: file{} {}>".format(
+            "s" if len(self.attrs['files']) > 1 else "",
+            ", ".join(os.path.basename(f) for f in self.attrs['files'])
+        )
 
     def _readbin(self, varlist: typing.Sequence[int]=None):
         '''
