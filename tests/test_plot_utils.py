@@ -153,6 +153,15 @@ class PlotUtilFunctionTests(unittest.TestCase):
             spacepy.plot.utils.add_arrows( 'not a line' )
         
         plt.close('all')
-        
+
+    def test_printfigKeyboardInterrupt(self):
+        """printfig should not swallow a KeyboardInterrupt"""
+        class NoLen:
+            def __len__(self):
+                raise KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            spacepy.plot.utils.printfig(NoLen(), saveonly=True, pngonly=True)
+        plt.close('all')
+
 if __name__ == "__main__":
     unittest.main()

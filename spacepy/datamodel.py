@@ -1286,7 +1286,7 @@ def unflatten(dobj, marker='<--'):
                     keydict[group][key] = ''
             else: #not nested, just copy key
                 addme[key] = dmcopy(dobj[key])
-        except:
+        except Exception:
             addme[key] = dmcopy(dobj[key])
     #now we have all the groups at this level
     #move members of groups into new SpaceDatas
@@ -1512,7 +1512,7 @@ def fromHDF5(fname, **kwargs):
                     continue
                 try:
                     SDobject.attrs[key] = value
-                except:
+                except Exception:
                     warnings.warn('The following key:value pair is not permitted\n' +
                                   'key = {0} ({1})\n'.format(key, type(key)) +
                                   'value = {0} ({1})'.format(value, type(value)),
@@ -1697,7 +1697,7 @@ def toHDF5(fname, SDobject, **kwargs):
                 try:
                     hfile[path].create_dataset(key, data=value,
                                                compression=comptype, compression_opts=compopts)
-                except:
+                except Exception:
                     dumval = numpy.asanyarray(value.copy())
                     dtype = None
                     if dumval.dtype.kind == 'U':
@@ -2114,7 +2114,7 @@ def writeJSONMetadata(fname, insd, depend0=None, order=None, verbose=False, retu
             #TODO Mark these as global somehow (by omission of some metadata?)
             try:
                 js_out[key] = js_out[key].tolist()
-            except:
+            except Exception:
                 pass
     #collect keys and put in order for output
     #TODO first check for extant START_COLUMN
@@ -2159,7 +2159,7 @@ def writeJSONMetadata(fname, insd, depend0=None, order=None, verbose=False, retu
         for kk in js_out[key]:
             try:
                 js_out[key][kk] = js_out[key][kk].tolist()
-            except:
+            except Exception:
                 pass
     json_str = json.dumps(js_out, indent=4, sort_keys=True)
     reob = re.compile(r'\[.*?\]', re.DOTALL)

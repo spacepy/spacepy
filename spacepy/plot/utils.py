@@ -876,7 +876,7 @@ def printfig(fignum, saveonly=False, pngonly=False, clean=False, filename=None):
 
     try:
         nfigs = len(fignum)
-    except:
+    except Exception:
         nfigs = 1
         fignum = [fignum]
 
