@@ -4,6 +4,7 @@ A module for reading, handling, and plotting RAM-SCB output.
 
 # Global imports
 import datetime as dt
+import os.path
 
 import numpy as np
 import scipy.io
@@ -1030,7 +1031,7 @@ class BoundaryGroup(PbData):
         super(BoundaryGroup, self).__init__(*args, **kwargs)
 
         # Load files and count them!
-        files = glob(path+'/bound_plasma*.out')
+        files = glob(os.path.join(path, 'bound_plasma*.out'))
         files.sort()
         nfiles = len(files)
         if nfiles == 0:

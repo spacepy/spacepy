@@ -9,6 +9,8 @@ Copyright 2015 University of Michigan
 import datetime as dt
 import glob
 import os
+import shutil
+import tempfile
 import unittest
 import warnings
 
@@ -1253,8 +1255,6 @@ class RamTests(unittest.TestCase):
                                         'ram_iono_pot.nc')
         self.bplas_test = os.path.join(spacepy_testing.datadir, 'pybats_test',
                                        'bound_plasma_t000030.out')
-        self.bpgroup_test = os.path.join(spacepy_testing.datadir,
-                                         'pybats_test', '')
 
     def tearDown(self):
         super(RamTests, self).tearDown()
@@ -1428,16 +1428,20 @@ class RamTests(unittest.TestCase):
         tstart = dt.datetime(2000, 1, 1, 0, 30)
         with open(self.bplas_test, 'r') as f:
             lines = f.readlines()
-        for i in range(3):
-            filename = os.path.join(spacepy_testing.datadir, 'pybats_test/'
-                                    f"bound_plasma_t{30*(i+2):06d}.out")
-            with open(filename, 'w') as f:
-                tnow = tstart + dt.timedelta(minutes=30*(i+2))
-                f.write(f"  {1800+30*(i+2):11.5E} {tnow:%Y %m %d %H %M %S}\n")
-                f.writelines(lines[1:])
+        tmpdirname = tempfile.mkdtemp()
+        try:
+            shutil.copy2(self.bplas_test, tmpdirname)
+            for i in range(3):
+                filename = os.path.join(tmpdirname, f"bound_plasma_t{30*(i+2):06d}.out")
+                with open(filename, 'w') as f:
+                    tnow = tstart + dt.timedelta(minutes=30*(i+2))
+                    f.write(f"  {1800+30*(i+2):11.5E} {tnow:%Y %m %d %H %M %S}\n")
+                    f.writelines(lines[1:])
 
-        # Open file group:
-        bnd = ram.BoundaryGroup(self.bpgroup_test)
+            # Open file group:
+            bnd = ram.BoundaryGroup(tmpdirname)
+        finally:
+            shutil.rmtree(tmpdirname)
 
         # Test values:
         self.assertEqual(bnd['time'][0], dt.datetime(2000, 1, 1, 0, 30))
@@ -1455,12 +1459,6 @@ class RamTests(unittest.TestCase):
         self.assertTrue(isinstance(result[1], plt.Axes))
         self.assertTrue(isinstance(result[2], matplotlib.collections.QuadMesh))
         self.assertTrue(isinstance(result[3], matplotlib.colorbar.Colorbar))
-
-        # Remove extra boundary files.
-        for i in range(3):
-            filename = os.path.join(spacepy_testing.datadir, 'pybats_test/'
-                                    f"bound_plasma_t{30*(i+2):06d}.out")
-            os.remove(filename)
 
 
 if __name__ == '__main__':
