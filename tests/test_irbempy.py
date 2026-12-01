@@ -644,9 +644,8 @@ class IRBEMShieldoseTests(spacepy_testing.TestPlot):
                           jarr, earr, 'e')
 
     def test_p_tr_un_different_length(self):
-        """Trapped and solar proton spectra may differ in length (regression #808)
-        """
-        sd = self.sd_default
+        """Trapped and solar proton spectra may differ in length (issue #808)"""
+        sd = ib.Shieldose2()
         en_tr = np.logspace(-1, np.log10(2000), 200)
         en_un = np.logspace(-1, np.log10(2000), 50)
         sd.set_flux(1e-9 * np.exp(-en_tr / 20), en_tr, 'p_tr')
