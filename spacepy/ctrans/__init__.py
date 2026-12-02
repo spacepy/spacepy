@@ -1154,7 +1154,7 @@ def convert_multitime(coords, ticks, sys_in, sys_out, defaults=None, itol=1):
     if len(ctdict) == 1:
         newcoords = ctdict[tais[0]].convert(loopover, sys_in, sys_out, defaults=defaults)
     else:
-        newcoords = np.empty_like(loopover)
+        newcoords = np.empty_like(loopover, dtype=float)
         for idx, cc in enumerate(loopover):
             newcoords[idx] = ctdict[tais[idx]].convert(cc, sys_in, sys_out, defaults=defaults)
     return newcoords.squeeze()

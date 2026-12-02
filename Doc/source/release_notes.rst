@@ -46,7 +46,8 @@ plotting and reading files with non-MJD timestamps.
 
 `.ctrans.convert_multitime` now uses its documented default ``itol``
 of 1 second when neither ``itol`` nor ``defaults`` is given, instead
-of raising `TypeError`.
+of raising `TypeError`. It also no longer truncates results to integers
+when given integer coordinates at multiple times.
 
 Other changes
 *************

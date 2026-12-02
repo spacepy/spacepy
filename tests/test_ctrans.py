@@ -474,6 +474,17 @@ class ModuleTests(unittest.TestCase):
         # transforms were not all reused from the first time.
         self.assertFalse(numpy.allclose(got[0], got[-1]))
 
+    def test_convert_multitime_int_input(self):
+        """convert_multitime does not truncate results for integer input"""
+        ticks = spacepy.time.tickrange(
+            '2020-01-01T00:00', '2020-01-01T00:04',
+            deltadays=dt.timedelta(seconds=60))
+        floats = numpy.tile([0., 6., 6.], (5, 1))
+        expected = ctrans.convert_multitime(floats, ticks, 'GSM', 'GSE')
+        got = ctrans.convert_multitime(
+            floats.astype(int), ticks, 'GSM', 'GSE')
+        numpy.testing.assert_allclose(got, expected)
+
     def test_geo_rll_equator(self):
         """geo/RLL conversion at equator gives expected result"""
         geo = [7500, 0, 0]
