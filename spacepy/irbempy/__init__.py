@@ -45,41 +45,48 @@ and the following options exist.
 
 extMag
 ------
-    - '0' = No external field model
-    - 'MEAD' = Mead and Fairfield
-    - 'T87SHORT' = Tsyganenko 1987 short (inner magnetosphere)
-    - 'T87LONG' = Tsyganenko 1987 long (valid in extended tail region)
-    - 'T89' = Tsyganenko 1989
-    - 'OPQUIET' = Olsen-Pfitzer static model for quiet conditions
-    - 'OPDYN' = Olsen-Pfitzer static model for active conditions
-    - 'T96' = Tsyganenko 1996
-    - 'OSTA' = Ostapenko and Maltsev
-    - 'T01QUIET' = Tsyganenko 2001 model for quiet conditions
-    - 'T01STORM' = Tsyganenko 2001 model for active conditions
-    - 'T05' = Tsyganenko and Sitnov 2005 model
-    - 'ALEX' = Alexeev model
-    - 'TS07' = Tsyganenko and Sitnov 2007 model
+- '0' = No external field model
+- 'MEAD' = Mead and Fairfield
+- 'T87SHORT' = Tsyganenko 1987 short (inner magnetosphere)
+- 'T87LONG' = Tsyganenko 1987 long (valid in extended tail region)
+- 'T89' = Tsyganenko 1989
+- 'OPQUIET' = Olsen-Pfitzer static model for quiet conditions
+- 'OPDYN' = Olsen-Pfitzer static model for active conditions
+- 'T96' = Tsyganenko 1996
+- 'OSTA' = Ostapenko and Maltsev
+- 'T01QUIET' = Tsyganenko 2001 model for quiet conditions
+- 'T01STORM' = Tsyganenko 2001 model for active conditions
+- 'T05' = Tsyganenko and Sitnov 2005 model
+- 'ALEX' = Alexeev model
+- 'TS07' = Tsyganenko and Sitnov 2007 model (2015 version)
+
+.. versionadded:: 0.8.0
+
+    - 'TS07D2017' = Tsyganenko and Sitnov 2007 model (2017 version)
+    - 'T89CBOBERG' = Tsyganenko 1989C with Boberg [1995] extension
 
 Many of these models have limits placed on the valid range of input parameters,
 and outside these limits invalid (NaN) values will be returned.
 
-    - MEAD	: Mead & Fairfield [1975] (uses 0<=Kp<=9 - Valid for rGEO<=17. Re)
-    - T87SHORT: Tsyganenko short [1987] (uses 0<=Kp<=9 - Valid for rGEO<=30. Re)
-    - T87LONG : Tsyganenko long [1987] (uses 0<=Kp<=9 - Valid for rGEO<=70. Re)
-    - T89	 : Tsyganenko [1989] (uses 0<=Kp<=9 - Valid for rGEO<=70. Re)
-    - OPQUIET : Olson & Pfitzer quiet [1977] (default - Valid for rGEO<=15. Re)
-    - OPDYN   : Olson & Pfitzer dynamic [1988] (uses 5.<=dens<=50., 300.<=velo<=500.,
+- MEAD: Mead & Fairfield [1975] (uses 0<=Kp<=9 - Valid for rGEO<=17. Re)
+- T87SHORT: Tsyganenko short [1987] (uses 0<=Kp<=9 - Valid for rGEO<=30. Re)
+- T87LONG: Tsyganenko long [1987] (uses 0<=Kp<=9 - Valid for rGEO<=70. Re)
+- T89: Tsyganenko [1989] (uses 0<=Kp<=6 - Valid for rGEO<=70. Re)
+- OPQUIET: Olson & Pfitzer quiet [1977] (default - Valid for rGEO<=15. Re)
+- OPDYN: Olson & Pfitzer dynamic [1988] (uses 5.<=dens<=50., 300.<=velo<=500.,
         -100.<=Dst<=20. - Valid for rGEO<=60. Re)
-    - T96	 : Tsyganenko [1996] (uses -100.<=Dst (nT)<=20., 0.5<=Pdyn (nPa)<10.,
+- T96: Tsyganenko [1996] (uses -100.<=Dst (nT)<=20., 0.5<=Pdyn (nPa)<10.,
         \\|ByIMF\\| (nT)<=10., \\|BzIMF\\| (nT)<=10. - Valid for rGEO<=40. Re)
-    - OSTA	: Ostapenko & Maltsev [1997] (uses dst,Pdyn,BzIMF, Kp)
+- OSTA: Ostapenko & Maltsev [1997] (uses dst,Pdyn,BzIMF, Kp)
         T01QUIET: Tsyganenko [2002a,b] (uses -50.<Dst (nT)<20., 0.5<Pdyn (nPa)<=5.,
         \\|ByIMF\\| (nT)<=5., \\|BzIMF\\| (nT)<=5., 0.<=G1<=10., 0.<=G2<=10. - Valid for xGSM>=-15. Re)
-    - T01STORM: Tsyganenko, Singer & Kasper [2003] storm  (uses Dst, Pdyn, ByIMF, BzIMF, G2, G3 -
+- T01STORM: Tsyganenko, Singer & Kasper [2003] storm  (uses Dst, Pdyn, ByIMF, BzIMF, G2, G3 -
         there is no upper or lower limit for those inputs - Valid for xGSM>=-15. Re)
-    - T05	 : Tsyganenko & Sitnov [2005] storm  (uses Dst, Pdyn, ByIMF, BzIMF,
+- T05: Tsyganenko & Sitnov [2005] storm  (uses Dst, Pdyn, ByIMF, BzIMF,
         W1, W2, W3, W4, W5, W6 - no upper or lower limit for inputs - Valid for xGSM>=-15. Re)
-    - TS07   : Tsyganenko and Sitnov [2007] model. Uses specially calculated coefficient files.
+- TS07: Tsyganenko and Sitnov [2007] model, 2015 version. Uses specially calculated coefficient files.
+- TS07D2017: Tsyganenko and Sitnov [2007] model, 2017 version. Uses specially calculated coefficient files.
+- T89CBOBERG: Tsyganenko [1989], Boberg [1995] extensions (uses 0<=Kp<=9 and Dst)
 
 
 Authors
@@ -272,7 +279,8 @@ def get_Bfield(ticks, loci, extMag='T01STORM', options=[1, 0, 0, 0, 0], omnivals
                             field model possible values ['0', 'MEAD',
                             'T87SHORT', 'T87LONG', 'T89', 'OPQUIET',
                             'OPDYN', 'T96', 'OSTA', 'T01QUIET',
-                            'T01STORM', 'T05', 'ALEX', 'TS07']
+                            'T01STORM', 'T05', 'ALEX', 'TS07', 'TS07D2017',
+                            'T89CBOBERG']
         - options (optional list or array of integers length=5) : explained in Lstar
         - omni values as dictionary (optional) : if not provided, will
                                                  use OMNI module to
@@ -365,7 +373,7 @@ def find_Bmirror(ticks, loci, alpha, extMag='T01STORM', options=[1, 0, 0, 0, 0],
         optional; will choose the external magnetic field model
         possible values ['0', 'MEAD', 'T87SHORT', 'T87LONG', 'T89',
         OPQUIET', 'OPDYN', 'T96', 'OSTA', 'T01QUIET', 'T01STORM',
-        'T05', 'ALEX', 'TS07']
+        'T05', 'ALEX', 'TS07', 'TS07D2017', 'T89CBOBERG']
     options : array-like (optional)
         length=5 : explained in Lstar
     omnivals : dict (optional)
@@ -479,7 +487,8 @@ def trace_fieldline(ticks, loci, rad=1.0, extMag='T01STORM', options=[1, 0, 0, 0
     extMag : str, default ``'T01STORM'``
         External magnetic field model; possible values ``['0', 'MEAD',
         'T87SHORT', 'T87LONG', 'T89', 'OPQUIET', 'OPDYN', 'T96',
-        'OSTA', 'T01QUIET', 'T01STORM', 'T05', 'ALEX', 'TS07']``.
+        'OSTA', 'T01QUIET', 'T01STORM', 'T05', 'ALEX', 'TS07', 'TS07D2017',
+        'T89CBOBERG']``.
     options : `~collections.abc.Sequence`, optional
         list or array of integers (length=5);  explained in `get_Lstar`
     omnivals : dict, optional
@@ -554,7 +563,7 @@ def find_magequator(ticks, loci, extMag='T01STORM', options=[1, 0, 0, 0, 0], omn
         - extMag (string) : optional; will choose the external magnetic field model
                             possible values ['0', 'MEAD', 'T87SHORT', 'T87LONG', 'T89',
                             'OPQUIET', 'OPDYN', 'T96', 'OSTA', 'T01QUIET', 'T01STORM',
-                            'T05', 'ALEX', 'TS07']
+                            'T05', 'ALEX', 'TS07', 'TS07D2017', 'T89CBOBERG']
         - options (optional list or array of integers length=5) : explained in Lstar
         - omni values as dictionary (optional) : if not provided, will use lookup table
         - (see Lstar documentation for further explanation)
@@ -639,7 +648,7 @@ def find_LCDS(ticks, alpha, extMag='T01STORM', options=[1, 0, 0, 0, 0], omnivals
         - extMag (string) : optional; will choose the external magnetic field model
                             possible values ['0', 'MEAD', 'T87SHORT', 'T87LONG', 'T89',
                             'OPQUIET', 'OPDYN', 'T96', 'OSTA', 'T01QUIET', 'T01STORM',
-                            'T05', 'ALEX', 'TS07']
+                            'T05', 'ALEX', 'TS07', 'TS07D2017', 'T89CBOBERG']
         - options (optional list or array of integers length=5) : explained in Lstar
         - omni values as dictionary (optional) : if not provided, will use lookup table
         - (see Lstar documentation for further explanation)
@@ -826,7 +835,7 @@ def find_LCDS_K(ticks, K, extMag='T01STORM', options=[1, 1, 3, 0, 0], omnivals=N
         - extMag (string) : optional; will choose the external magnetic field model
                             possible values ['0', 'MEAD', 'T87SHORT', 'T87LONG', 'T89',
                             'OPQUIET', 'OPDYN', 'T96', 'OSTA', 'T01QUIET', 'T01STORM',
-                            'T05', 'ALEX', 'TS07']
+                            'T05', 'ALEX', 'TS07', 'TS07D2017', 'T89CBOBERG']
         - options (optional list or array of integers length=5) : explained in Lstar
         - omni values as dictionary (optional) : if not provided, will use lookup table
         - (see Lstar documentation for further explanation)
@@ -1038,7 +1047,7 @@ def AlphaOfK(ticks, loci, K, extMag='T01STORM', options=[0, 0, 3, 0, 0], omnival
         - extMag (string) : optional; will choose the external magnetic field model
                             possible values ['0', 'MEAD', 'T87SHORT', 'T87LONG', 'T89',
                             'OPQUIET', 'OPDYN', 'T96', 'OSTA', 'T01QUIET', 'T01STORM',
-                            'T05', 'ALEX', 'TS07']
+                            'T05', 'ALEX', 'TS07', 'TS07D2017', 'T89CBOBERG']
         - options (optional list or array of integers length=5) : explained in Lstar
         - omni values as dictionary (optional) : if not provided, will use lookup table
         - (see Lstar documentation for further explanation)
@@ -1154,7 +1163,7 @@ def find_footpoint(ticks, loci, extMag='T01STORM', options=[1, 0, 3, 0, 0],
         - extMag (string) : optional; will choose the external magnetic field model
                             possible values ['0', 'MEAD', 'T87SHORT', 'T87LONG', 'T89',
                             'OPQUIET', 'OPDYN', 'T96', 'OSTA', 'T01QUIET', 'T01STORM',
-                            'T05', 'ALEX', 'TS07']
+                            'T05', 'ALEX', 'TS07', 'TS07D2017', 'T89CBOBERG']
         - options (optional list or array of integers length=5) : explained in Lstar
         - omni values as dictionary (optional) : if not provided, will use lookup table
         - (see Lstar documentation for further explanation)
@@ -1838,7 +1847,7 @@ def _get_Lstar(ticks, loci, alpha, extMag='T01STORM', options=[1, 0, 0, 0, 0],
         - extMag (string) : optional; will choose the external magnetic field model
                             possible values ['0', 'MEAD', 'T87SHORT', 'T87LONG', 'T89',
                             'OPQUIET', 'OPDYN', 'T96', 'OSTA', 'T01QUIET', 'T01STORM',
-                            'T05', 'ALEX', 'TS07']
+                            'T05', 'ALEX', 'TS07', 'TS07D2017', 'T89CBOBERG']
         - options (optional list or array of integers length=5) : explained below
         - omni values as dictionary (optional) : if not provided, will use lookup table
         - landi2lstar : if True, will use the faster landi2lstar routine if possible. This
@@ -1884,7 +1893,9 @@ def _get_Lstar(ticks, loci, alpha, extMag='T01STORM', options=[1, 0, 0, 0, 0],
             there is no upper or lower limit for those inputs - Valid for xGSM>=-15. Re)
         - T05	 : Tsyganenko & Sitnov [2005] storm  (uses Dst, Pdyn, ByIMF, BzIMF,
             W1, W2, W3, W4, W5, W6 - no upper or lower limit for inputs - Valid for xGSM>=-15. Re)
-        - TS07   : Tsyganenko and Sitnov [2007] model. Uses specially calculated coefficient files.
+        - TS07   : Tsyganenko and Sitnov [2007] model, 2015 version. Uses specially calculated coefficient files.
+        - TS07D2017   : Tsyganenko and Sitnov [2007] model, 2017 version. Uses specially calculated coefficient files.
+        - T89CBOBERG : Tsyganenko [1989], Boberg [1995] extensions (uses 0<=Kp<=9 and Dst)
 
     OMNI contents
         - Kp: value of Kp as in OMNI2 files but has to be double instead of integer type
@@ -2027,7 +2038,7 @@ def get_Lm(ticks, loci, alpha, extMag='T01STORM', intMag='IGRF', IGRFset=0, omni
         - extMag (string) : optional; will choose the external magnetic field model
                             possible values ['0', 'MEAD', 'T87SHORT', 'T87LONG', 'T89',
                             'OPQUIET', 'OPDYN', 'T96', 'OSTA', 'T01QUIET', 'T01STORM',
-                            'T05', 'ALEX', 'TS07']
+                            'T05', 'ALEX', 'TS07', 'TS07D2017', 'T89CBOBERG']
         - intMag (string) : optional: select the internal field model
                             possible values ['IGRF','EDIP','JC','GSFC','DUN','CDIP']
                             For full details see get_Lstar
@@ -2087,7 +2098,7 @@ def get_Lstar(ticks, loci, alpha=90, extMag='T01STORM', options=[1, 0, 0, 0, 0],
         - extMag (string) : optional; will choose the external magnetic field model
                             possible values ['0', 'MEAD', 'T87SHORT', 'T87LONG', 'T89',
                             'OPQUIET', 'OPDYN', 'T96', 'OSTA', 'T01QUIET', 'T01STORM',
-                            'T05', 'ALEX', 'TS07']
+                            'T05', 'ALEX', 'TS07', 'TS07D2017', 'T89CBOBERG']
         - options (optional list or array of integers length=5) : explained below
         - omni values as dictionary (optional) : if not provided, will use lookup table
         - landi2lstar : if True, will use the faster landi2lstar routine if possible. This
@@ -2307,13 +2318,13 @@ def prep_irbem(ticks=None, loci=None, alpha=[], extMag='T01STORM', options=[1, 0
     # get omni values
     if omnivals is None:
         # No OMNI values provided so look up (requires data files)
-        if extMag.upper() not in ['0', 'OPQUIET', 'TS07']:
+        if extMag.upper() not in ['0', 'OPQUIET', 'TS07', 'TS07D2017']:
             import spacepy.omni as omni
             omnivals = omni.get_omni(ticks)
         # UNLESS we're asking for a static model...
         # then we spoof the input as the numbers are irrelevant
         # OR TS07, which uses special files
-        elif extMag.upper() == 'TS07':
+        elif extMag.upper() in ('TS07', 'TS07D2017'):
             # keep this separate, just in case TS07 params ever get passed in the usual way
             omnivals = fakeOMNI(len(ticks), magkeys)
         else:
@@ -2382,7 +2393,8 @@ def prep_irbem(ticks=None, loci=None, alpha=[], extMag='T01STORM', options=[1, 0
 
     # convert external magnetic field flag
     extkeys = ['0', 'MEAD', 'T87SHORT', 'T87LONG', 'T89', 'OPQUIET', 'OPDYN', 'T96',
-               'OSTA', 'T01QUIET', 'T01STORM', 'T05', 'ALEX', 'TS07']
+               'OSTA', 'T01QUIET', 'T01STORM', 'T05', 'ALEX', 'TS07', 'TS07D2017',
+               'T89CBOBERG']
     assert extMag in extkeys, 'extMag not available: {0}'.format(extMag)
     kext = extkeys.index(extMag.upper())
     d['kext'] = kext

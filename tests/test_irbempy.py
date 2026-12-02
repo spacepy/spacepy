@@ -6,6 +6,7 @@ testing	the	irbempy	module
 Copyright 2010-2012 Los Alamos National Security, LLC.
 """
 
+import copy
 import unittest
 import spacepy_testing
 import spacepy
@@ -266,6 +267,19 @@ class IRBEMBigTests(unittest.TestCase):
         'Bvec': array([[2.159140, -171.361959, 1005.266408],
                        [333.644271, -551.778282, 3381.431198]])}
         actual = ib.get_Bfield(self.ticks, self.loci, omnivals=self.omnivals)
+        for key in expected.keys():
+            with self.subTest(key=key):
+                numpy.testing.assert_almost_equal(actual[key], expected[key], decimal=5)
+
+    def test_get_Bfield_Boberg(self):
+        """test get_Bfield with Boberg-extended T89C"""
+        omnivals = copy.deepcopy(self.omnivals)
+        omnivals['Kp'][1] = 8  # out of normal T89C range
+        expected = {'Blocal': array([1032.77467, 3456.298170]),
+        'Bvec': array([[1.9013746, -173.184947, 1018.148755],
+                       [326.375883, -553.599677, 3396.027565]])}
+        actual = ib.get_Bfield(self.ticks, self.loci, omnivals=omnivals,
+                               extMag="T89CBOBERG")
         for key in expected.keys():
             with self.subTest(key=key):
                 numpy.testing.assert_almost_equal(actual[key], expected[key], decimal=5)
