@@ -63,7 +63,8 @@ has been updated to reflect the new version of IGRF along with recent updates
 and bugfixes. This now reflects the upstream repository as of 2026-11-27 (commit
 `b334492 <https://github.com/PRBEM/IRBEM/commit/b33449232fffdf550a423e94878604bb0b0415b1>`_).
 This is used across `spacepy.irbempy` as well as in the (non-default)
-irbem backend for coordinate conversion.
+irbem backend for coordinate conversion. IRBEM updates may result in small
+changes to results, of order one percent.
 
 The check for out-of-date leapseconds in :mod:`~spacepy.time` has been
 removed, as leapseconds are not expected to be updated for at least a
