@@ -64,7 +64,7 @@ c declare inputs
 c
 c Declare internal variables
       INTEGER*4    isat,iyear,kint,ifail
-        INTEGER*4    t_resol,r_resol,Ilflag,Ilflag_old
+        INTEGER*4    t_resol,r_resol
       REAL*8     mlon,mlon1
       REAL*8     xGEO(3),xMAG(3),xSUN(3),rM,MLAT
       real*8     alti,lati,longi
@@ -75,12 +75,9 @@ c Declare output variables
         REAL*8     Lm(ntime_max),Lstar(ntime_max)
 C
       COMMON /magmod/k_ext,k_l,kint
-        COMMON /flag_L/Ilflag
         DATA  xSUN /1.d0,0.d0,0.d0/
       integer*4 int_field_select, ext_field_select
 C
-      Ilflag=0
-      Ilflag_old=Ilflag
       if (options(3).lt.0 .or. options(3).gt.9) options(3)=0
       t_resol=options(3)+1
       r_resol=options(4)+1
@@ -132,12 +129,6 @@ c        if (alti .le. 50.) ifail=-10 ! removed by TPO, 5/31/2011 - why would we
 c
            CALL calcul_Lstar_opt(t_resol,r_resol,XGeo
      &     ,Lm(isat),Lstar(isat),XJ(isat),BLOCAL(isat),BMIN(isat))
-           if (Ilflag_old .eq.1 .and. Lstar(isat).eq. Baddata) then
-            Ilflag=0
-              CALL calcul_Lstar_opt(t_resol,r_resol,xGeo
-     &        ,Lm(isat),Lstar(isat),XJ(isat),BLOCAL(isat),BMIN(isat))
-         endif
-         Ilflag_old=Ilflag
 
 99         continue
 
@@ -866,7 +857,7 @@ c
          WRITE(6,*)'!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!'
          WRITE(6,*)
       ENDIF
-      if (kext .gt. 14) THEN
+      if (kext .gt. 15) THEN
          k_ext=5
          WRITE(6,*)
          WRITE(6,*)'!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!'
@@ -907,12 +898,10 @@ c
           if (iyearsat .ne. iyear) then
             iyear=iyearsat
             dec_year=iyear+0.5d0
+            CALL INIT_DTD(dec_year)
             if (Kint .eq. 4) then
               call myOwnMagField_init(dec_year)
-            else
-              CALL INIT_DTD(dec_year)
             endif
-            if (kint .eq. 5) CALL INIT_CD
           endif
         else
           if (iyearsat .ne. iyear .or.
@@ -924,10 +913,9 @@ c
             if (currentdoy .eq. 0) currentdoy=1
             dec_year=iyear+currentdoy*1.d0/
      &             ((lastDecember-firstJanuary+1)*1.d0)
+            CALL INIT_DTD(dec_year)
             if (Kint .eq. 4) then
               call myOwnMagField_init(dec_year)
-            else
-              CALL INIT_DTD(dec_year)
             endif
           endif
         endif
@@ -1288,10 +1276,40 @@ c     &         maginput(1).gt.90.d0) return
 c           ifail = 0
 c           return
 c        endif
-       print *, ' invalid kext'
 
-       return
-       end
+c
+c       Tsyganenko89 + Boberg extension
+        if (kext .eq. 15) then
+c
+c            write(6,*) "Kp", maginput(1)
+            if (maginput(1).eq.baddata) return
+            if (maginput(1).lt.0.d0 .or. maginput(1).gt.90.d0) return
+c
+            if (maginput(1).lt.7.d0) Activ=1
+            if (maginput(1).ge.7.d0 .and. maginput(1).lt.17.d0) Activ=2
+            if (maginput(1).ge.17.d0 .and. maginput(1).lt.27.d0) Activ=3
+            if (maginput(1).ge.27.d0 .and. maginput(1).lt.37.d0) Activ=4
+            if (maginput(1).ge.37.d0 .and. maginput(1).lt.47.d0) Activ=5
+            if (maginput(1).ge.47.d0 .and. maginput(1).lt.57.d0) Activ=6
+            if (maginput(1).ge.57.d0) Activ=7
+c
+            if (maginput(2).eq.baddata .or. maginput(2).eq.99999) then
+                fkp=maginput(1)*1.d0/10.d0
+c               Estimate Dst from Kp using the empirical average relationship
+c               shown in Fig 10. of: https://doi.org/10.1016/j.asr.2023.03.012
+c               Smart, Shea et al. (2023), Advances in Space Research
+                dst_nt = -1.d0*10.0**(0.15d0*fkp + 0.92d0)
+            else
+                dst_nt = maginput(2)
+            endif
+            ifail=0
+            return
+        endif
+
+        print *, ' invalid kext'
+
+        return
+        end
 
 c Wrapper and procedure to access many coordinate transformation form the
 c ONERA library
