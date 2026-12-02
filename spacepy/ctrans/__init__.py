@@ -1126,7 +1126,10 @@ def convert_multitime(coords, ticks, sys_in, sys_out, defaults=None, itol=None):
         Supplying a ``defaults`` namedtuple (i.e., if routine is called by
         :meth:`~.coordinates.Coords.convert`) will override this value.
     '''
-    itol = itol if defaults is None else defaults.itol
+    if defaults is not None:
+        itol = defaults.itol
+    if itol is None:
+        itol = 1.0  # documented default
     ctdict = {}  # CTrans for each unique time
     ttused = []  # times with directly calculated CTrans, sorted
     tais = ticks.TAI
