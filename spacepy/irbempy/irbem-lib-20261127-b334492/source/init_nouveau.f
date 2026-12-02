@@ -210,7 +210,7 @@ c
        endif
 c
 c Case for Tsyganenko dynamic mag model 01 storm (use of GSM coordinates)
-c inputs is SW pressure, (nPa), DST (nT), ByIMF and BzIMF (nT), G1,G2
+c inputs is SW pressure, (nPa), DST (nT), ByIMF and BzIMF (nT), G2,G3
 c
        if (k_ext .eq. 10) then
           PARMOD(1)=Pdyn_nPa
@@ -224,7 +224,7 @@ c
            Ifail=-1
            RETURN
         ENDIF
-          CALL T01_01(PARMOD,xSM(1),xSM(2),xSM(3),BxSM(1),BxSM(2),
+          CALL T01_S(PARMOD,xSM(1),xSM(2),xSM(3),BxSM(1),BxSM(2),
      &      BxSM(3))
           CALL GSM_GEO(BxSM,Bxext)
        endif
@@ -312,6 +312,22 @@ c less based on the current (at the time) expansion:
      &      BxSM(3)) ! note that no solar wind input is necessary as it is
                     ! included through the TS07D common block
           CALL GSM_GEO(BxSM,Bxext)
+       endif
+c
+c Case for Tsyganenko 89c with Boberg extension reffited for T89c
+c GSM coordinates
+c Inputs can be Kp or (Kp, Dst)
+c This field model is only valid for rGEO<70 Re
+        if (k_ext .eq. 15) then
+            IF (xGEO(1)*xGEO(1)+xGEO(2)*xGEO(2)+xGEO(3)*xGEO(3).GT.4900.D0) THEN
+                Ifail=-1
+                RETURN
+            ENDIF
+        CALL GEO_GSM(xGEO,xSM)
+        IOPT=Activ
+c        WRITE(6,*) "T89BOB CALLED WITH IOPT", IOPT, "DST", dst_nt
+        CALL T89CBOBERG(IOPT,dst_nt,xSM(1),xSM(2),xSM(3),BxSM(1),BxSM(2),BxSM(3))
+        CALL GSM_GEO(BxSM,Bxext)
        endif
 
        Bl = 0.D0
@@ -899,6 +915,9 @@ C
         REAL*8     pi,rad
         common /rconst/rad,pi
 C
+
+       CALL INITIZE
+
       IF (iyr.LT.1901 .OR. iyr.GT.2099) RETURN
 C
       fday = secs/86400.D0

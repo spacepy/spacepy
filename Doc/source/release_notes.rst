@@ -60,8 +60,8 @@ newly-released `IGRF14 <https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/>`_.
 
 The `IRBEM <https://github.com/PRBEM/IRBEM>`_ library bundled with SpacePy
 has been updated to reflect the new version of IGRF along with recent updates
-and bugfixes. This now reflects the upstream repository as of 2024-12-14 (commit
-`8279aa9 <https://github.com/PRBEM/IRBEM/commit/8279aa9fd50c0a32d63efe762454b9ebf3b81ef6>`_).
+and bugfixes. This now reflects the upstream repository as of 2026-11-27 (commit
+`b334492 <https://github.com/PRBEM/IRBEM/commit/b33449232fffdf550a423e94878604bb0b0415b1>`_).
 This is used across `spacepy.irbempy` as well as in the (non-default)
 irbem backend for coordinate conversion.
 
