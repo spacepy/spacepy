@@ -64,7 +64,9 @@ and bugfixes. This now reflects the upstream repository as of 2026-11-27 (commit
 `b334492 <https://github.com/PRBEM/IRBEM/commit/b33449232fffdf550a423e94878604bb0b0415b1>`_).
 This is used across `spacepy.irbempy` as well as in the (non-default)
 irbem backend for coordinate conversion. IRBEM updates may result in small
-changes to results, of order one percent.
+changes to results, of order one percent, due to updated IGRF coefficients
+and a fix in L* calculation. This also adds support for the 2017 version
+of the TS07 magnetic field model and the T89c model with Boberg extensions.
 
 The check for out-of-date leapseconds in :mod:`~spacepy.time` has been
 removed, as leapseconds are not expected to be updated for at least a
