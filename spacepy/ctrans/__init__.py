@@ -1100,7 +1100,7 @@ def rll_to_geo(rllvec, units='km', geoid=WGS84):
     return geoarr
 
 
-def convert_multitime(coords, ticks, sys_in, sys_out, defaults=None, itol=None):
+def convert_multitime(coords, ticks, sys_in, sys_out, defaults=None, itol=1):
     '''
     Convert coordinates for N times, where N >= 1
 

@@ -44,6 +44,10 @@ Major bugfixes
 Several small issues in `~spacepy.ae9ap9` were fixed, relating to
 plotting and reading files with non-MJD timestamps.
 
+`.ctrans.convert_multitime` now uses its documented default ``itol``
+of 1 second when neither ``itol`` nor ``defaults`` is given, instead
+of raising `TypeError`.
+
 Other changes
 *************
 The IGRF provided with SpacePy (used in the default spacepy backend for

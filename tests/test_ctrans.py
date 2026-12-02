@@ -453,6 +453,27 @@ class ModuleTests(unittest.TestCase):
         got = ctrans.gdz_to_geo(gdz)
         numpy.testing.assert_allclose(got, expected, atol=1e-9, rtol=0)
 
+    def test_convert_multitime_default_itol(self):
+        """convert_multitime works with neither itol nor defaults given"""
+        # Off the x axis, which GSM and GSE share, so the rotation shows
+        coords = numpy.tile([0., 6., 6.], (5, 1))
+        ticks = spacepy.time.tickrange(
+            '2020-01-01T00:00', '2020-01-01T00:04',
+            deltadays=dt.timedelta(seconds=60))
+        got = ctrans.convert_multitime(coords, ticks, 'GSM', 'GSE')
+        # Ticks are 60 s apart, well over the 1 s default tolerance,
+        # so each one must get its own transform.
+        expected = []
+        for tick, coord in zip(ticks, coords):
+            ct = ctrans.CTrans(tick)
+            ct.calcCoreTransforms()
+            ct.calcMagTransforms()  # GSM is a magnetic system
+            expected.append(ct.convert(coord, 'GSM', 'GSE'))
+        numpy.testing.assert_allclose(got, expected)
+        # The 60 s spacing must produce distinct results, i.e. the
+        # transforms were not all reused from the first time.
+        self.assertFalse(numpy.allclose(got[0], got[-1]))
+
     def test_geo_rll_equator(self):
         """geo/RLL conversion at equator gives expected result"""
         geo = [7500, 0, 0]
