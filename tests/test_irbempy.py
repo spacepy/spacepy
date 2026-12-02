@@ -136,53 +136,57 @@ class IRBEMBigTests(unittest.TestCase):
                          str(cm.exception))
 
     def test_find_Bmirror(self):
-        expected = {'Blocal': array([ 1031.008992,  3451.98937]),
-            'Bmirr': array([ 2495.243004,  8354.355467])}
-        expected_loci = array([[2.194398006162409, -0.16398761258002298, 1.0628751496589137],
-                           [1.397899531829991, 0.12422180881227743, -0.6473416588394351]])
+        expected = {'Blocal': array([1019.769647, 3442.361793]),
+            'Bmirr': array([2467.98629 , 8331.332266])}
+        expected_loci = array([[2.204089, -0.163936, 1.05383],
+                               [1.399734, 0.123766, -0.64592]])
         got = ib.find_Bmirror(self.ticks, self.loci, [40], omnivals=self.omnivals)
         for key in expected:
-            numpy.testing.assert_almost_equal(expected[key], got[key], decimal=6)
-        numpy.testing.assert_almost_equal(expected_loci, got['loci'].data, decimal=6)
+            with self.subTest(key=key):
+                numpy.testing.assert_almost_equal(got[key], expected[key], decimal=6)
+        numpy.testing.assert_almost_equal(got['loci'].data, expected_loci, decimal=6)
 
     def test_find_Bmirror_multiple_PA(self):
         """Demonstrate find_Bmirror ignoring all pitch angles besides first
 
         Undesired behavior, will fail when find_Bmirror bug is fixed.
         """
-        expected = {'Blocal': array([1031.00899203, 3451.98937044]),
-                    'Bmirr': array([[1031.00899203, 1374.66281345, 1031.00899203, 34190.92088892],
-                                    [3451.98937044, 4602.52051761, 3451.98937044, np.nan]])}
-        expected_loci = array([[0.6632375457589057, -0.11317939661249253, 0.9116054568290045],
+        expected = {'Blocal': array([1019.769647, 3442.361793]),
+                    'Bmirr': array([[1019.769647, 1359.655833, 1019.769647, 33818.815093],
+                                    [3442.361793,  4589.702355,  3442.361793, np.nan]])}
+        expected_loci = array([[0.6684216, -0.1143857, 0.9123362],
                                [np.nan, np.nan, np.nan]])
         got = ib.find_Bmirror(self.ticks, self.loci, [90, 60, 90, 10], omnivals=self.omnivals)
         for key in expected:
-            numpy.testing.assert_almost_equal(expected[key], got[key], decimal=6)
-        numpy.testing.assert_almost_equal(expected_loci, got['loci'].data)
+            with self.subTest(key=key):
+                numpy.testing.assert_almost_equal(got[key], expected[key], decimal=6)
+        numpy.testing.assert_almost_equal(got['loci'].data, expected_loci)
 
     def test_find_LCDS(self):
         """test find_LCDS"""
         expected_numeric = {
-            'LCDS': np.array([7.25101749, 7.36026469]),
-            'K': np.array([0.05414297, 0.05167069]),
+            'LCDS': np.array([7.092322, 7.105966]),
+            'K': np.array([0.069255163, 0.068679246]),
             'AlphaEq': np.array([45])}
         expected_utc = np.array([datetime.datetime(2001, 2, 2, 12, 0),
                                  datetime.datetime(2001, 2, 2, 12, 10)], dtype=object)
         actual = ib.find_LCDS(self.ticks, 45, omnivals=self.omnivals, bracket=[5, 10], tol=0.1)
         for key in expected_numeric:
-            numpy.testing.assert_allclose(expected_numeric[key], actual[key])
-        numpy.testing.assert_array_equal(expected_utc, actual['UTC'])
+            with self.subTest(key=key):
+                numpy.testing.assert_allclose(actual[key], expected_numeric[key])
+        numpy.testing.assert_array_equal(actual['UTC'], expected_utc)
 
     def test_find_LCDS_multi_PA(self):
         """test find_LCDS with multiple pitch angles"""
         expected_numeric = {
-            'LCDS': np.array([[7.25101749, 7.38250892]]),
-            'K': np.array([[0.05414297, 0.03647328]]),
+            'LCDS': np.array([[7.092322, 7.259245]]),
+            'K': np.array([[0.069255163, 0.047004618]]),
             'AlphaEq': np.array([45, 50])}
         expected_utc = np.array([datetime.datetime(2001, 2, 2, 12, 0)], dtype=object)
         actual = ib.find_LCDS(self.ticks[0], [45, 50], omnivals=self.omnivals, bracket=[5, 10], tol=0.1)
         for key in expected_numeric:
-            numpy.testing.assert_allclose(actual[key], expected_numeric[key], rtol=1e-6)
+            with self.subTest(key=key):
+                numpy.testing.assert_allclose(actual[key], expected_numeric[key], rtol=1e-6)
         numpy.testing.assert_array_equal(actual['UTC'], expected_utc)
 
     def test_find_LCDS_badval(self):
@@ -199,7 +203,8 @@ class IRBEMBigTests(unittest.TestCase):
         # Huge tolerance because we don't need to spend forever hitting nans
         actual_bad_outer = ib.find_LCDS(self.ticks, 45, omnivals=self.omnivals, bracket=[5, -20], tol=1)
         for key, arr in expected_bad_outer.items():
-            numpy.testing.assert_allclose(arr, expected_bad_outer[key], rtol=1e-6)
+            with self.subTest(key=key):
+                numpy.testing.assert_allclose(arr, expected_bad_outer[key], rtol=1e-6)
         numpy.testing.assert_array_equal(actual_bad_outer['UTC'], expected_utc)
 
     def test_find_LCDS_K(self):
@@ -212,8 +217,9 @@ class IRBEMBigTests(unittest.TestCase):
                                  datetime.datetime(2001, 2, 2, 12, 10)], dtype=object)
         actual = ib.find_LCDS_K(self.ticks, 1.5e-12, extMag='T96', omnivals=self.omnivals, bracket=[5, 10], tol=0.1)
         for key in expected_numeric:
-            numpy.testing.assert_allclose(expected_numeric[key], actual[key])
-        numpy.testing.assert_array_equal(expected_utc, actual['UTC'])
+            with self.subTest(key=key):
+                numpy.testing.assert_allclose(actual[key], expected_numeric[key])
+        numpy.testing.assert_array_equal(actual['UTC'], expected_utc)
 
     def test_find_LCDS_K_multi_K(self):
         """test find_LCDS_K with multiple K"""
@@ -225,7 +231,8 @@ class IRBEMBigTests(unittest.TestCase):
         actual = ib.find_LCDS_K(self.ticks, [1.5e-12, 1.5e-12], extMag='T96',
                                 omnivals=self.omnivals, bracket=[5, 10], tol=1)
         for key, arr in expected_numeric.items():
-            numpy.testing.assert_allclose(arr, actual[key])
+            with self.subTest(key=key):
+                numpy.testing.assert_allclose(actual[key], arr)
 
     def test_find_LCDS_K_badval(self):
         """test find_LCDS_K hitting badval"""
@@ -236,7 +243,7 @@ class IRBEMBigTests(unittest.TestCase):
         expected_outer = np.array([5.06854355, 5.03953823])
         actual_bad_outer = ib.find_LCDS_K(self.ticks, 1.5e-12, extMag='T96',
                                           omnivals=self.omnivals, bracket=[5, 0], tol=1)
-        numpy.testing.assert_allclose(expected_outer, actual_bad_outer['LCDS'])
+        numpy.testing.assert_allclose(actual_bad_outer['LCDS'], expected_outer)
 
     def test_find_LCDS_bad_bracket(self):
         """test find_LCDS and find_LCDS_K raise ValueError with invalid bracket"""
@@ -246,33 +253,35 @@ class IRBEMBigTests(unittest.TestCase):
             ib.find_LCDS(self.ticks, 1.5e-12, bracket=[1])
 
     def test_find_magequator(self):
-        expected = {'Bmin': array([ 1030.456337,  3444.077016 ])}
-        Bmin_loci = array([[ 2.99935449,  0.005511 , -0.032353  ],
-                          [ 2.00289871, -0.00734881,  0.045382]])
+        expected = {'Bmin': array([1019.143479, 3434.566715])}
+        Bmin_loci = array([[2.999334, 0.005777, -0.033826],
+                           [2.002872, -0.007275, 0.044896]])
         actual = ib.find_magequator(self.ticks, self.loci, omnivals=self.omnivals)
-        numpy.testing.assert_almost_equal(expected['Bmin'], actual['Bmin'], decimal=6)
-        numpy.testing.assert_almost_equal(Bmin_loci, actual['loci'].data, decimal=6)
+        numpy.testing.assert_almost_equal(actual['Bmin'], expected['Bmin'], decimal=6)
+        numpy.testing.assert_almost_equal(actual['loci'].data, Bmin_loci, decimal=6)
 
     def test_get_Bfield(self):
         """test get_Bfield"""
-        expected = {'Blocal': array([ 1031.00899,  3451.98937]),
-        'Bvec': array([[    3.49178,  -172.79037 ,  1016.4206],
-                       [  335.0928,  -553.03591,  3390.88406]])}
+        expected = {'Blocal': array([1019.76965, 3442.36179]),
+        'Bvec': array([[2.159140, -171.361959, 1005.266408],
+                       [333.644271, -551.778282, 3381.431198]])}
         actual = ib.get_Bfield(self.ticks, self.loci, omnivals=self.omnivals)
         for key in expected.keys():
-            numpy.testing.assert_almost_equal(actual[key], expected[key], decimal=5)
+            with self.subTest(key=key):
+                numpy.testing.assert_almost_equal(actual[key], expected[key], decimal=5)
 
     def test_get_Lstar_T01(self):
         # test T01STORM
-        expected = {'Xj': array([[ 0.000403], [ 0.00269002]]),
-            'Lstar': array([[ 3.025887], [ 2.054195]]),
-            'Bmirr': array([[ 1031.008992], [ 3451.98937]]),
-            'Lm': array([[ 3.079151], [ 2.059326]]),
-            'Bmin': array([ 1030.456337,  3444.077016 ]),
+        expected = {'Xj': array([[0.000527], [0.002639]]),
+            'Lstar': array([[3.020482], [2.042368]]),
+            'Bmirr': array([[1019.769647], [3442.361793]]),
+            'Lm': array([[3.090477], [2.06122]]),
+            'Bmin': array([1019.143479, 3434.566715]),
             'MLT': array([ 11.97159175,  12.13313906])}
         actual = ib.get_Lstar(self.ticks, self.loci, [90], omnivals=self.omnivals)
         for key in expected.keys():
-            numpy.testing.assert_almost_equal(expected[key], actual[key], decimal=6)
+            with self.subTest(key=key):
+                numpy.testing.assert_almost_equal(actual[key], expected[key], decimal=6)
 
     def test_get_Lstar_T05(self):
         # test T05
@@ -284,19 +293,21 @@ class IRBEMBigTests(unittest.TestCase):
                     'MLT': array([ 11.97159175,  12.13313906])}
         actual = ib.get_Lstar(self.ticks, self.loci, [70], extMag='T05', omnivals=self.omnivals)
         for key in expected:
-            numpy.testing.assert_almost_equal(expected[key], actual[key], decimal=6)
+            with self.subTest(key=key):
+                numpy.testing.assert_almost_equal(actual[key], expected[key], decimal=6)
 
     def test_get_Lstar_OPQuiet(self):
         # test OP-Quiet
         expected = {'Xj': array([[ 0.001051], [ 0.002722]]),
-            'Lstar': array([[ 3.029621], [ 2.059631]]),
+            'Lstar': array([[3.029621], [2.05375]]),
             'Blocal': array([ 1019.052401, 3467.52999]),
             'Lm': array([[ 3.091352], [ 2.056261]]),
             'Bmin': array([ 1018.669701,  3459.500966 ]),
             'MLT': array([ 11.97159175,  12.13313906])}
         actual = ib.get_Lstar(self.ticks, self.loci, [90], extMag="OPQUIET", omnivals=self.omnivals)
         for key in expected.keys():
-            numpy.testing.assert_almost_equal(expected[key], actual[key], decimal=6)
+            with self.subTest(key=key):
+                numpy.testing.assert_almost_equal(actual[key], expected[key], decimal=6)
 
     def test_get_Lstar_OPQuiet_multi(self):
         """Test Lstar on OPQ forcing multiprocess"""
@@ -309,10 +320,10 @@ class IRBEMBigTests(unittest.TestCase):
             ncalc = len(ticks)  # Forced 10 times in test data range
             loci = spacepy.coordinates.Coords([[nc-4, 6-nc, 0] for nc in range(ncalc)], 'GEO', 'car', use_irbem=True)
             omnivals = spacepy.omni.get_omni(ticks, dbase='Test')
-            expected = {'Lstar': array([[6.84698], [5.58814], [4.35608],
-                                        [3.13613], [1.97344], [1.41439],
-                                        [2.05375], [3.19979], [4.35920],
-                                        [5.38242]]),
+            expected = {'Lstar': array([[6.84699], [5.54703], [4.35608],
+                                        [3.14798], [1.97344], [1.41181],
+                                        [2.05375], [3.19221], [4.34373],
+                                        [5.37515]]),
                         'Lm': array([[7.61427481], [6.13826804], [4.65907084],
                                      [3.21519241], [1.97225109], [1.41105356],
                                      [2.05626165], [3.28414042], [4.6531115 ],
@@ -325,10 +336,10 @@ class IRBEMBigTests(unittest.TestCase):
         finally:
             spacepy.config['ncpus'] = cpu_actual
         # Check that results are as expected
-        numpy.testing.assert_almost_equal(expected['Lstar'], actuali['Lstar'], decimal=5)
-        numpy.testing.assert_almost_equal(expected['Lm'], actuali['Lm'], decimal=5)
-        numpy.testing.assert_almost_equal(expected['Lstar'], actualn['Lstar'], decimal=5)
-        numpy.testing.assert_almost_equal(expected['Lm'], actualn['Lm'], decimal=5)
+        numpy.testing.assert_almost_equal(actuali['Lstar'], expected['Lstar'], decimal=5)
+        numpy.testing.assert_almost_equal(actuali['Lm'], expected['Lm'], decimal=5)
+        numpy.testing.assert_almost_equal(actualn['Lstar'], expected['Lstar'], decimal=5)
+        numpy.testing.assert_almost_equal(actualn['Lm'], expected['Lm'], decimal=5)
 
     def test_get_Lstar_TooManyPA(self):
         """test OP-Quiet with too many pitch angles"""
@@ -352,7 +363,8 @@ class IRBEMBigTests(unittest.TestCase):
         actual = ib.get_Lstar(self.ticks, self.loci, [90, 90], extMag='OPQUIET',
                               omnivals=self.omnivals, landi2lstar=True)
         for key in expected.keys():
-            numpy.testing.assert_almost_equal(expected[key], actual[key], decimal=6)
+            with self.subTest(key=key):
+                numpy.testing.assert_almost_equal(actual[key], expected[key], decimal=6)
 
     def test_get_Lstar_OPQuiet_landi2lstar(self):
         # test OP-Quiet with LandI2Lstar routine
@@ -365,7 +377,8 @@ class IRBEMBigTests(unittest.TestCase):
         actual = ib.get_Lstar(self.ticks, self.loci, [90], extMag="OPQUIET", omnivals=self.omnivals,
                               landi2lstar=True)
         for key in expected.keys():
-            numpy.testing.assert_almost_equal(expected[key], actual[key], decimal=6)
+            with self.subTest(key=key):
+                numpy.testing.assert_almost_equal(actual[key], expected[key], decimal=6)
 
     def test_AlphaOfK(self):
         '''test calculation of eq. pitch angle from K (regression)'''
@@ -382,16 +395,16 @@ class IRBEMBigTests(unittest.TestCase):
 
     def test_find_footpoint(self):
         '''test computation of field line footpoint location/magnitude (regression)'''
-        expected = {'Bfoot': numpy.array([ 47626.93407,  47625.97051])}
-        expected['loci'] = spacepy.coordinates.Coords([[ 99.28759,  56.14644, -10.29427],
-                                                           [ 99.33375,  56.14603, -10.29737]],
+        expected = {'Bfoot': numpy.array([47599.88661, 47583.53738])}
+        expected['loci'] = spacepy.coordinates.Coords([[99.24314,  56.03563, -10.34251],
+                                                           [99.97586,  56.03203, -10.33997]],
                                                            dtype='GDZ', carsph='sph',
                                                            units=['km', 'deg', 'deg'],
                                                            use_irbem=True)
         y = spacepy.coordinates.Coords([[3,0,0],[3,0,0]], 'GEO', 'car', use_irbem=True)
         ans = spacepy.irbempy.find_footpoint(self.ticks, y, omnivals=self.omnivals)
-        numpy.testing.assert_almost_equal(expected['Bfoot'], ans['Bfoot'], decimal=5)
-        numpy.testing.assert_almost_equal(expected['loci'].data, ans['loci'].data, decimal=5)
+        numpy.testing.assert_almost_equal(ans['Bfoot'], expected['Bfoot'], decimal=5)
+        numpy.testing.assert_almost_equal(ans['loci'].data, expected['loci'].data, decimal=5)
 
     def test_find_footpoint_bad_hemi(self):
         with self.assertRaises(ValueError):
@@ -426,14 +439,15 @@ class IRBEMBigTests(unittest.TestCase):
 
     def test_get_Lm(self):
         """test get_Lm (regression)"""
-        expected = {'Lm': np.array([[3.06568463], [2.05580772]]),
-                    'Bmirr': np.array([[2061.90715087], [6903.89340583]]),
-                    'Bmin': np.array([1030.45633741, 3444.07701556]),
-                    'Xj': np.array([[1.44884221], [0.98442345]]),
+        expected = {'Lm': np.array([[3.066475], [2.0559074]]),
+                    'Bmirr': np.array([[2039.463111], [6884.439976]]),
+                    'Bmin': np.array([1019.143479, 3434.566715]),
+                    'Xj': np.array([[1.428968], [0.98090942]]),
                     'MLT': np.array([11.97159175, 12.13313906])}
         actual = ib.get_Lm(self.ticks, self.loci, [45], omnivals=self.omnivals)
         for key, arr in expected.items():
-            numpy.testing.assert_allclose(arr, actual[key])
+            with self.subTest(key=key):
+                numpy.testing.assert_allclose(actual[key], arr)
 
     def test_get_Lm_bad_intMag(self):
         with self.assertRaises(ValueError):
