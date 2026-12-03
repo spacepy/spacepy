@@ -11,6 +11,7 @@ import inspect
 import os
 import shutil
 import tempfile
+import time
 import unittest
 import warnings
 
@@ -249,6 +250,20 @@ class SpacepyConfigTests(unittest.TestCase):
             with self.subTest(lineno=i + 1, line=line):
                 if line.strip():
                     self.assertTrue(line.startswith("#"))
+
+    def testNoRewrite(self):
+        """Test that config file is not written if not needed"""
+        td = tempfile.mkdtemp()
+        configfile = os.path.join(td, "spacepy.rc")
+        try:
+            _ = spacepy._read_config(configfile)
+            old_time = os.stat(configfile).st_mtime
+            time.sleep(1)
+            _ = spacepy._read_config(configfile)
+            new_time = os.stat(configfile).st_mtime
+        finally:
+            shutil.rmtree(td)
+        self.assertEqual(new_time, old_time)
 
 
 if __name__ == '__main__':

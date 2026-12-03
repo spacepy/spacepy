@@ -261,8 +261,7 @@ work.
 
 def _write_defaults(rcfile, defaults, section='spacepy'):
     """Write configuration defaults out to a file if they aren't there"""
-    f = open(rcfile, 'r+t') #Avoid race condition, open for read and write
-    try:
+    with open(rcfile, 'r+t') as f:  # Avoid race condition, open for read and write
         rclines = f.readlines()
         writeme = list(defaults)
         #Places where sections start
@@ -287,6 +286,8 @@ def _write_defaults(rcfile, defaults, section='spacepy'):
                                 l):
                         writeme.remove(k)
                         break
+        if not writeme:
+            return
         #This is what we'll actually write to the file
         writeme_verb = [f"#SpacePy {__version__} default {k}: {defaults[k]}\n"
                         f"#{k}: {defaults[k]}\n"
@@ -296,8 +297,6 @@ def _write_defaults(rcfile, defaults, section='spacepy'):
         #Write the new contents
         f.seek(0)
         f.writelines(rclines)
-    finally:
-        f.close()
 
 
 # import some settings
