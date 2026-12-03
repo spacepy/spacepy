@@ -234,6 +234,21 @@ class SpacepyConfigTests(unittest.TestCase):
         finally:
             shutil.rmtree(td)
 
+    def testNoConfig(self):
+        """Test that non-existent config file is properly populated"""
+        td = tempfile.mkdtemp()
+        configfile = os.path.join(td, "spacepy.rc")
+        try:
+            _ = spacepy._read_config(configfile)
+            with open(configfile, "r") as f:
+                config_data = f.readlines()
+        finally:
+            shutil.rmtree(td)
+        self.assertEqual("[spacepy]\n", config_data[0])
+        for i, line in enumerate(config_data[1:]):
+            with self.subTest(lineno=i + 1, line=line):
+                if line.strip():
+                    self.assertTrue(line.startswith("#"))
 
 
 if __name__ == '__main__':
