@@ -68,9 +68,13 @@ changes to results, of order one percent, due to updated IGRF coefficients
 and a fix in L* calculation. This also adds support for the 2017 version
 of the TS07 magnetic field model and the T89c model with Boberg extensions.
 
+
 The check for out-of-date leapseconds in :mod:`~spacepy.time` has been
 removed, as leapseconds are not expected to be updated for at least a
 century.
+
+`~.pybats.gitm.GitmBin` reader was updated to support multiple files
+and reading of requested variables only. Thanks Aaron Bukowski.
 
 
 0.7 Series
