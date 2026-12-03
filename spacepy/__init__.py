@@ -278,7 +278,7 @@ def _write_defaults(rcfile, defaults, section='spacepy'):
             if nextsecidx < len(secidx):
                 nextsec = secidx[nextsecidx]
             else:
-                nextsec = None
+                nextsec = len(rclines)
             #Read only this section for lines matching default values
             for l in rclines[thissec:nextsec]:
                 #For each key, does the line match, commented or not?
