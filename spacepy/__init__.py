@@ -259,9 +259,6 @@ to validate the analysis and receive appropriate credit for his or her
 work.
 """
 
-#Global spacepy configuration information
-config = {}
-
 def _write_defaults(rcfile, defaults, section='spacepy'):
     """Write configuration defaults out to a file if they aren't there"""
     f = open(rcfile, 'r+t') #Avoid race condition, open for read and write
@@ -306,7 +303,6 @@ def _write_defaults(rcfile, defaults, section='spacepy'):
 # import some settings
 def _read_config(rcfile):
     """Read configuration information from a file"""
-    global config
     defaults = {'keepalive': str(True),
                 'ncpus': str(multiprocessing.cpu_count()),
                 'qindenton_url': 'http://virbo.org/ftp/QinDenton/hour/merged/latest/WGhour-latest.d.zip',
@@ -335,17 +331,15 @@ def _read_config(rcfile):
         except configparser.NoSectionError:
             successful = []
     if not successful:  # Old or bad file structure, wipe it out
-        config = {}
         cp = configparser.ConfigParser()
         cp.add_section('spacepy')
         with open(rcfile, 'w') as cf:
             cp.write(cf)
-        for k in defaults:
-            if not k in config:
-                config[k] = defaults[k]
+        config = defaults.copy()
     _write_defaults(rcfile, defaults)
     for k in caster:
         config[k] = caster[k](config[k])
+    return config
 
 
 def _find_spacepy_dir():
@@ -412,7 +406,7 @@ def _populate_spacepy_dir(DOT_FLN):
 DOT_FLN = _find_spacepy_dir()
 _populate_spacepy_dir(DOT_FLN)
 rcfile = os.path.join(DOT_FLN, 'spacepy.rc')
-_read_config(rcfile)
+config = _read_config(rcfile)
 
 if __version__ == 'UNRELEASED' and config['support_notice']:
     print('This unreleased version of SpacePy is not supported '

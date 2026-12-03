@@ -194,10 +194,9 @@ class SpacepyDirTests(unittest.TestCase):
         """Treat an empty config file as corrupt"""
         configfile = os.path.join(self.td, 'spacepy.rc')
         open(configfile, 'w').close()
-        spacepy._read_config(configfile)
-        self.assertIn('enable_old_data_warning', spacepy.config)
+        config = spacepy._read_config(configfile)
+        self.assertIn('enable_old_data_warning', config)
         self.assertTrue(os.stat(configfile).st_size > 100)
-        spacepy._read_config(spacepy.rcfile)  # Restore the previous config
 
 
 class SpacepyConfigTests(unittest.TestCase):
@@ -230,11 +229,10 @@ class SpacepyConfigTests(unittest.TestCase):
         try:
             with open(configfile, 'w') as cf:
                 cf.write("this text is not in a section\n")
-            spacepy._read_config(configfile)
-            self.assertIn('enable_old_data_warning', spacepy.config)
+            config = spacepy._read_config(configfile)
+            self.assertIn('enable_old_data_warning', config)
         finally:
             shutil.rmtree(td)
-            spacepy._read_config(spacepy.rcfile)  # Restore the previous config
 
 
 
