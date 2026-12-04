@@ -1502,6 +1502,15 @@ class ISTPPlotTests(spacepy_testing.TestPlot):
         self.assertEqual('UT', ax.get_xlabel())
         self.assertIs(None, ax.get_legend())
 
+    def test_lineplot_timeseries_1D_no_units(self):
+        """Plot a timeseries with a single line, no units"""
+        del self.sd['B_mag'].attrs['UNITS']
+        ax = self.sd.lineplot('B_mag')
+        lines = ax.get_lines()
+        self.assertEqual(1, len(lines))
+        np.testing.assert_array_equal(lines[0].get_ydata(), self.sd['B_mag'])
+        self.assertEqual('B', ax.get_ylabel())
+
     def test_lineplot_timeseries_target_fig(self):
         """Plot a timeseries, specify a figure"""
         import matplotlib.pyplot
@@ -1667,6 +1676,15 @@ class ISTPPlotTests(spacepy_testing.TestPlot):
         self.assertEqual(1, len(fig.texts))
         self.assertEqual(self.sd['H_Rate'].attrs['CATDESC'],
                          fig.texts[0].get_text())
+
+    def test_spectrogram_no_units(self):
+        """Plot a spectrogram with no units on data or dependency"""
+        del self.sd['H_Rate'].attrs['UNITS']
+        del self.sd['Energy'].attrs['UNITS']
+        ax = self.sd.spectrogram('H_Rate')
+        cb = ax.get_figure().get_axes()[1]
+        self.assertEqual('Energy', ax.get_ylabel())
+        self.assertEqual('H rate', cb.get_ylabel())
 
     def test_plot_all(self):
         """Plot everything in this SpaceData"""
