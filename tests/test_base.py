@@ -265,6 +265,27 @@ class SpacepyConfigTests(unittest.TestCase):
             shutil.rmtree(td)
         self.assertEqual(new_time, old_time)
 
+    def testSectionWhitespace(self):
+        """Test config file accepts section lines with whitespace"""
+        td = tempfile.mkdtemp()
+        try:
+            configfile = os.path.join(td, "spacepy.rc")
+            with open(configfile, "w") as f:
+                f.write(" [spacepy] \n")
+                f.write("ncpus=16384\n")
+            config = spacepy._read_config(configfile)
+            self.assertEqual(16384, config["ncpus"])
+            with open(configfile, "r") as f:
+                config_data = f.readlines()
+        finally:
+            shutil.rmtree(td)
+        self.assertEqual(" [spacepy] \n", config_data[0])
+        self.assertEqual("ncpus=16384\n", config_data[1])
+        for i, line in enumerate(config_data[2:]):
+            with self.subTest(lineno=i + 1, line=line):
+                if line.strip():
+                    self.assertTrue(line.startswith("#"))
+
 
 if __name__ == '__main__':
     unittest.main()

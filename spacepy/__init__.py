@@ -267,10 +267,10 @@ def _write_defaults(rcfile, defaults, section='spacepy'):
     writeme = list(defaults)
     #Places where sections start
     secidx = [i for i in range(len(rclines))
-              if re.match(r"^\[[^\[\]]*\]\n$", rclines[i])]
+              if re.match(r"^\s*\[[^\[\]]*\]\s*\n$", rclines[i])]
     #Line containing the start of this section
     thissec = next((i for i in secidx
-                    if rclines[i] == '[{section}]'.format(
+                    if rclines[i].strip() == '[{section}]'.format(
                             section=section)), -1)
     if thissec != -1: #this section exists, read it
         #Find the line that starts the next section
