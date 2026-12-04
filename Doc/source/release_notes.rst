@@ -45,8 +45,8 @@ Major bugfixes
 **************
 Reading and updating of the :doc:`configuration file <configuration>`
 has been fixed; this will now write a properly-formatted config
-file. This should address many issues with importing spacepy
-concurrently in multiple processes and threads.
+file. This should address issues with importing spacepy concurrently
+in multiple processes and threads.
 
 Several small issues in `~spacepy.ae9ap9` were fixed, relating to
 plotting and reading files with non-MJD timestamps.
