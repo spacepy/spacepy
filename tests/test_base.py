@@ -11,6 +11,7 @@ import inspect
 import os
 import shutil
 import tempfile
+import time
 import unittest
 import warnings
 
@@ -194,10 +195,9 @@ class SpacepyDirTests(unittest.TestCase):
         """Treat an empty config file as corrupt"""
         configfile = os.path.join(self.td, 'spacepy.rc')
         open(configfile, 'w').close()
-        spacepy._read_config(configfile)
-        self.assertIn('enable_old_data_warning', spacepy.config)
+        config = spacepy._read_config(configfile)
+        self.assertIn('enable_old_data_warning', config)
         self.assertTrue(os.stat(configfile).st_size > 100)
-        spacepy._read_config(spacepy.rcfile)  # Restore the previous config
 
 
 class SpacepyConfigTests(unittest.TestCase):
@@ -230,12 +230,61 @@ class SpacepyConfigTests(unittest.TestCase):
         try:
             with open(configfile, 'w') as cf:
                 cf.write("this text is not in a section\n")
-            spacepy._read_config(configfile)
-            self.assertIn('enable_old_data_warning', spacepy.config)
+            config = spacepy._read_config(configfile)
+            self.assertIn('enable_old_data_warning', config)
         finally:
             shutil.rmtree(td)
-            spacepy._read_config(spacepy.rcfile)  # Restore the previous config
 
+    def testNoConfig(self):
+        """Test that non-existent config file is properly populated"""
+        td = tempfile.mkdtemp()
+        configfile = os.path.join(td, "spacepy.rc")
+        try:
+            _ = spacepy._read_config(configfile)
+            with open(configfile, "r") as f:
+                config_data = f.readlines()
+        finally:
+            shutil.rmtree(td)
+        self.assertEqual("[spacepy]\n", config_data[0])
+        for i, line in enumerate(config_data[1:]):
+            with self.subTest(lineno=i + 1, line=line):
+                if line.strip():
+                    self.assertTrue(line.startswith("#"))
+
+    def testNoRewrite(self):
+        """Test that config file is not written if not needed"""
+        td = tempfile.mkdtemp()
+        configfile = os.path.join(td, "spacepy.rc")
+        try:
+            _ = spacepy._read_config(configfile)
+            old_time = os.stat(configfile).st_mtime
+            time.sleep(1)
+            _ = spacepy._read_config(configfile)
+            new_time = os.stat(configfile).st_mtime
+        finally:
+            shutil.rmtree(td)
+        self.assertEqual(new_time, old_time)
+
+    def testSectionWhitespace(self):
+        """Test config file accepts section lines with whitespace"""
+        td = tempfile.mkdtemp()
+        try:
+            configfile = os.path.join(td, "spacepy.rc")
+            with open(configfile, "w") as f:
+                f.write(" [spacepy] \n")
+                f.write("ncpus=16384\n")
+            config = spacepy._read_config(configfile)
+            self.assertEqual(16384, config["ncpus"])
+            with open(configfile, "r") as f:
+                config_data = f.readlines()
+        finally:
+            shutil.rmtree(td)
+        self.assertEqual(" [spacepy] \n", config_data[0])
+        self.assertEqual("ncpus=16384\n", config_data[1])
+        for i, line in enumerate(config_data[2:]):
+            with self.subTest(lineno=i + 1, line=line):
+                if line.strip():
+                    self.assertTrue(line.startswith("#"))
 
 
 if __name__ == '__main__':

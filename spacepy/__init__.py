@@ -29,6 +29,7 @@ import os.path
 import re
 import shutil
 import sys
+import tempfile
 import warnings
 import webbrowser
 
@@ -259,54 +260,51 @@ to validate the analysis and receive appropriate credit for his or her
 work.
 """
 
-#Global spacepy configuration information
-config = {}
-
 def _write_defaults(rcfile, defaults, section='spacepy'):
     """Write configuration defaults out to a file if they aren't there"""
-    f = open(rcfile, 'r+t') #Avoid race condition, open for read and write
-    try:
+    with open(rcfile, 'r') as f:
         rclines = f.readlines()
-        writeme = list(defaults)
-        #Places where sections start
-        secidx = [i for i in range(len(rclines))
-                  if re.match(r"^\[[^\[\]]*\]\n$", rclines[i])]
-        #Line containing the start of this section
-        thissec = next((i for i in secidx
-                        if rclines[i] == '[{section}]\n'.format(
-                                section=section)), -1)
-        if thissec != -1: #this section exists, read it
-            #Find the line that starts the next section
-            nextsecidx = secidx.index(thissec) + 1
-            if nextsecidx < len(secidx):
-                nextsec = secidx[nextsecidx]
-            else:
-                nextsec = None
-            #Read only this section for lines matching default values
-            for l in rclines[thissec:nextsec]:
-                #For each key, does the line match, commented or not?
-                for k in writeme:
-                    if re.match(r'(#\s?)?{key}\s?[:=]'.format(key=k),
-                                l):
-                        writeme.remove(k)
-                        break
-        #This is what we'll actually write to the file
-        writeme_verb = [f"#SpacePy {__version__} default {k}: {defaults[k]}\n"
-                        f"#{k}: {defaults[k]}\n"
-                        for k in sorted(writeme)]
-        #Add writeme to end of this section
-        rclines[nextsec:nextsec] = writeme_verb
-        #Write the new contents
-        f.seek(0)
-        f.writelines(rclines)
-    finally:
-        f.close()
+    writeme = list(defaults)
+    #Places where sections start
+    secidx = [i for i in range(len(rclines))
+              if re.match(r"^\s*\[[^\[\]]*\]\s*\n$", rclines[i])]
+    #Line containing the start of this section
+    thissec = next((i for i in secidx
+                    if rclines[i].strip() == '[{section}]'.format(
+                            section=section)), -1)
+    if thissec != -1: #this section exists, read it
+        #Find the line that starts the next section
+        nextsecidx = secidx.index(thissec) + 1
+        if nextsecidx < len(secidx):
+            nextsec = secidx[nextsecidx]
+        else:
+            nextsec = len(rclines)
+        #Read only this section for lines matching default values
+        for l in rclines[thissec:nextsec]:
+            #For each key, does the line match, commented or not?
+            for k in writeme:
+                if re.match(r'(#\s?)?{key}\s?[:=]'.format(key=k),
+                            l):
+                    writeme.remove(k)
+                    break
+    if not writeme:
+        return
+    #This is what we'll actually write to the file
+    writeme_verb = [f"#SpacePy {__version__} default {k}: {defaults[k]}\n"
+                    f"#{k}: {defaults[k]}\n"
+                    for k in sorted(writeme)]
+    #Add writeme to end of this section
+    rclines[nextsec:nextsec] = writeme_verb
+    with tempfile.NamedTemporaryFile(
+            mode="w", delete=False, dir=os.path.dirname(rcfile),
+            prefix="spacepy_", suffix=".rc") as tmpcf:
+        tmpcf.writelines(rclines)
+    os.replace(tmpcf.name, rcfile)
 
 
 # import some settings
 def _read_config(rcfile):
     """Read configuration information from a file"""
-    global config
     defaults = {'keepalive': str(True),
                 'ncpus': str(multiprocessing.cpu_count()),
                 'qindenton_url': 'http://virbo.org/ftp/QinDenton/hour/merged/latest/WGhour-latest.d.zip',
@@ -335,17 +333,18 @@ def _read_config(rcfile):
         except configparser.NoSectionError:
             successful = []
     if not successful:  # Old or bad file structure, wipe it out
-        config = {}
         cp = configparser.ConfigParser()
         cp.add_section('spacepy')
-        with open(rcfile, 'w') as cf:
-            cp.write(cf)
-        for k in defaults:
-            if not k in config:
-                config[k] = defaults[k]
+        with tempfile.NamedTemporaryFile(
+                mode="w", delete=False, dir=os.path.dirname(rcfile),
+                prefix="spacepy_", suffix=".rc") as tmpcf:
+            cp.write(tmpcf.file)
+        os.replace(tmpcf.name, rcfile)
+        config = defaults.copy()
     _write_defaults(rcfile, defaults)
     for k in caster:
         config[k] = caster[k](config[k])
+    return config
 
 
 def _find_spacepy_dir():
@@ -412,7 +411,7 @@ def _populate_spacepy_dir(DOT_FLN):
 DOT_FLN = _find_spacepy_dir()
 _populate_spacepy_dir(DOT_FLN)
 rcfile = os.path.join(DOT_FLN, 'spacepy.rc')
-_read_config(rcfile)
+config = _read_config(rcfile)
 
 if __version__ == 'UNRELEASED' and config['support_notice']:
     print('This unreleased version of SpacePy is not supported '
