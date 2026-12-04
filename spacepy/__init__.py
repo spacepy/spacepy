@@ -29,6 +29,7 @@ import os.path
 import re
 import shutil
 import sys
+import tempfile
 import warnings
 import webbrowser
 
@@ -261,42 +262,44 @@ work.
 
 def _write_defaults(rcfile, defaults, section='spacepy'):
     """Write configuration defaults out to a file if they aren't there"""
-    with open(rcfile, 'r+t') as f:  # Avoid race condition, open for read and write
+    with open(rcfile, 'r') as f:
         rclines = f.readlines()
-        writeme = list(defaults)
-        #Places where sections start
-        secidx = [i for i in range(len(rclines))
-                  if re.match(r"^\[[^\[\]]*\]\n$", rclines[i])]
-        #Line containing the start of this section
-        thissec = next((i for i in secidx
-                        if rclines[i] == '[{section}]\n'.format(
-                                section=section)), -1)
-        if thissec != -1: #this section exists, read it
-            #Find the line that starts the next section
-            nextsecidx = secidx.index(thissec) + 1
-            if nextsecidx < len(secidx):
-                nextsec = secidx[nextsecidx]
-            else:
-                nextsec = len(rclines)
-            #Read only this section for lines matching default values
-            for l in rclines[thissec:nextsec]:
-                #For each key, does the line match, commented or not?
-                for k in writeme:
-                    if re.match(r'(#\s?)?{key}\s?[:=]'.format(key=k),
-                                l):
-                        writeme.remove(k)
-                        break
-        if not writeme:
-            return
-        #This is what we'll actually write to the file
-        writeme_verb = [f"#SpacePy {__version__} default {k}: {defaults[k]}\n"
-                        f"#{k}: {defaults[k]}\n"
-                        for k in sorted(writeme)]
-        #Add writeme to end of this section
-        rclines[nextsec:nextsec] = writeme_verb
-        #Write the new contents
-        f.seek(0)
-        f.writelines(rclines)
+    writeme = list(defaults)
+    #Places where sections start
+    secidx = [i for i in range(len(rclines))
+              if re.match(r"^\[[^\[\]]*\]\n$", rclines[i])]
+    #Line containing the start of this section
+    thissec = next((i for i in secidx
+                    if rclines[i] == '[{section}]'.format(
+                            section=section)), -1)
+    if thissec != -1: #this section exists, read it
+        #Find the line that starts the next section
+        nextsecidx = secidx.index(thissec) + 1
+        if nextsecidx < len(secidx):
+            nextsec = secidx[nextsecidx]
+        else:
+            nextsec = len(rclines)
+        #Read only this section for lines matching default values
+        for l in rclines[thissec:nextsec]:
+            #For each key, does the line match, commented or not?
+            for k in writeme:
+                if re.match(r'(#\s?)?{key}\s?[:=]'.format(key=k),
+                            l):
+                    writeme.remove(k)
+                    break
+    if not writeme:
+        return
+    #This is what we'll actually write to the file
+    writeme_verb = [f"#SpacePy {__version__} default {k}: {defaults[k]}\n"
+                    f"#{k}: {defaults[k]}\n"
+                    for k in sorted(writeme)]
+    #Add writeme to end of this section
+    rclines[nextsec:nextsec] = writeme_verb
+    with tempfile.NamedTemporaryFile(
+            mode="w", delete=False, dir=os.path.dirname(rcfile),
+            prefix="spacepy_", suffix=".rc") as tmpcf:
+        tmpcf.writelines(rclines)
+    os.replace(tmpcf.name, rcfile)
 
 
 # import some settings
@@ -332,8 +335,11 @@ def _read_config(rcfile):
     if not successful:  # Old or bad file structure, wipe it out
         cp = configparser.ConfigParser()
         cp.add_section('spacepy')
-        with open(rcfile, 'w') as cf:
-            cp.write(cf)
+        with tempfile.NamedTemporaryFile(
+                mode="w", delete=False, dir=os.path.dirname(rcfile),
+                prefix="spacepy_", suffix=".rc") as tmpcf:
+            cp.write(tmpcf.file)
+        os.replace(tmpcf.name, rcfile)
         config = defaults.copy()
     _write_defaults(rcfile, defaults)
     for k in caster:
