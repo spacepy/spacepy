@@ -212,6 +212,17 @@ class VariablesTests(ISTPTestsBase):
         self.assertEqual(2, len(errs))
         self.assertEqual('Value 3 at index 2 over VALIDMAX 2.', errs[1])
 
+    def testValidRangeNaN(self):
+        """NaN is not a valid value, and should not warn"""
+        v = self.cdf.new('var1', data=[1., numpy.nan, 3., numpy.nan])
+        v.attrs['VALIDMIN'] = 0.
+        v.attrs['VALIDMAX'] = 10.
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            errs = spacepy.pycdf.istp.VariableChecks.validrange(v)
+        self.assertEqual(
+            ['2 NaN values; use FILLVAL for missing data.'], errs)
+
     def testValidRangeNRVFillval(self):
         """Validmin/validmax with fillval set"""
         v = self.cdf.new('var1', recVary=False, data=[1, 2, 3])
