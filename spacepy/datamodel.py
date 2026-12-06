@@ -1414,15 +1414,18 @@ def toCDF(fname, SDobject, skeleton='', flatten=False, overwrite=False,
         if hasattr(SDobject, 'attrs'):
             for akey in SDobject.attrs:
                 outdata.attrs[akey] = dmcopy(SDobject.attrs[akey])
-        varLengths = [len(SDobject[var]) for var in SDobject]
-        modeLength = next(itertools.groupby((reversed(sorted(varLengths)))))[0]
+        # Scalars have no length; they are written as NRV below
+        varLengths = [len(SDobject[var]) for var in SDobject
+                      if numpy.ndim(SDobject[var])]
+        modeLength = next(itertools.groupby((reversed(sorted(varLengths)))),
+                          (0,))[0]
         for key, val in SDobject.items():
             if isinstance(val, dict):
                 raise TypeError('This data structure appears to be nested,'
                                 ' please try spacepy.datamodel.flatten')
             if not skeleton:
                 if not val.shape:
-                    shape_tup = -1
+                    shape_tup = (-1,)
                 else:
                     shape_tup = val.shape
                 if 'Epoch' not in SDobject:

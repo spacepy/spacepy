@@ -728,6 +728,18 @@ class MakeCDF(unittest.TestCase):
         new_garblen = len(gc.garbage)
         self.assertEqual(old_garblen, new_garblen)
 
+    def testCreateCDFFromSpaceDataScalar(self):
+        """Scalars in a SpaceData become NRV variables"""
+        sd = datamodel.SpaceData({
+            'scalar': datamodel.dmarray(5, attrs={'type': 'data'}),
+            'flux': datamodel.dmarray([5.0, 6.0]),
+            })
+        cdf.CDF.from_data(self.testfspec, sd)
+        with cdf.CDF(self.testfspec) as cdffile:
+            self.assertFalse(cdffile['scalar'].rv())
+            self.assertEqual(5, cdffile['scalar'][...])
+            self.assertEqual('data', cdffile['scalar'].attrs['type'])
+
     def testCreateCDFFromSpaceData(self):
         """Make a CDF from a Spacedata"""
         sd = datamodel.SpaceData(
