@@ -15,6 +15,7 @@ from scipy.constants import arcsec
 
 import spacepy_testing
 from spacepy import ctrans
+import spacepy.coordinates
 import spacepy.time
 
 __all__ = ['CTransClassTests', 'CTransRegressionTests', 'ModuleTests',
@@ -483,7 +484,7 @@ class ModuleTests(unittest.TestCase):
 class CTransReuseTests(unittest.TestCase):
     """When convert_multitime reuses one CTrans for several times"""
 
-    def _run(self, offsets, itol):
+    def _run(self, offsets, itol, defaults=None):
         """Convert a fixed position at several times, count CTrans built.
 
         Parameters
@@ -493,6 +494,8 @@ class CTransReuseTests(unittest.TestCase):
             at each time
         itol : float
             Tolerance passed through to convert_multitime
+        defaults : namedtuple or None
+            Defaults namedtuple passed through to convert_multitime
 
         Returns
         -------
@@ -507,13 +510,23 @@ class CTransReuseTests(unittest.TestCase):
         with unittest.mock.patch("spacepy.ctrans.CTrans", wraps=ctrans.CTrans) as WrappedCTrans:
             out = ctrans.convert_multitime(
                 pos, spacepy.time.Ticktock(times, 'UTC'), 'ECIMOD', 'GEO',
-                itol=itol)
+                defaults=defaults, itol=itol)
             return (numpy.asarray(out), WrappedCTrans.call_count)
 
     def test_itol_omitted_uses_documented_default(self):
         """omitting itol uses the documented default of one second"""
         # 0 fresh; 0.5 reuses 0 (within one second); 2 fresh
         out, n = self._run([0, 0.5, 2], None)
+        self.assertEqual(n, 2)
+
+    def test_defaults_itol_none_uses_documented_default(self):
+        """a defaults namedtuple with itol None falls back to one second"""
+        # A defaults namedtuple overrides an explicit itol, so a None it
+        # carries is what the tolerance resolves to; if it were passed
+        # through, tdiff = itol + 1 raises TypeError on the first iteration.
+        defaults = spacepy.coordinates.DEFAULTS.values._replace(itol=None)
+        # 0 fresh; 0.5 reuses 0 (within the one second default); 2 fresh
+        out, n = self._run([0, 0.5, 2], None, defaults=defaults)
         self.assertEqual(n, 2)
 
     def test_no_itol_no_defaults(self):
