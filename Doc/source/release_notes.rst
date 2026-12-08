@@ -10,7 +10,7 @@ This document presents user-visible changes in each release of SpacePy.
 
 0.8 Series
 ==========
-0.8.0 (2025-xx-xx)
+0.8.0 (2026-12-11)
 ------------------
 Mac binaries for x86_64 (Intel) are now built on ARM (Apple Silicon)
 under Rosetta; please `open a discussion
