@@ -34,4 +34,4 @@ do
     PATH=${OLDPATH}
 done
 mkdir -p /io/dist/
-cp -a wheelhouse/spacepy-*manylinux_2_17_${ARCH}.manylinux2014_${ARCH}.whl /io/dist/
+cp -a wheelhouse/spacepy-*-cp37-abi3-manylinux*_${ARCH}.manylinux*_${ARCH}.whl /io/dist/

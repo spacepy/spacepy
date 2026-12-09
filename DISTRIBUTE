@@ -1,4 +1,4 @@
-Building spacepy for distribution (20240306)
+Building spacepy for distribution (20261208)
 ============================================
 Since this has to happen on multiple platforms, a single script doesn't work.
 
@@ -36,9 +36,10 @@ wget https://spdf.gsfc.nasa.gov/pub/software/cdf/dist/cdf39_2/linux/cdf39_2-dist
 source ${HOME}/cdf/bin/definitions.B
 
 Make a clean isolated environment just for SpacePy build:
+~/miniconda/bin/conda config --add channels conda-forge
 ~/miniconda/bin/conda create -y -n spacepy_build python=3
 source ~/miniconda/bin/activate spacepy_build
-conda install -y pip python-build wheel
+conda install -y pip python-build wheel setuptools
 conda install -y numpy scipy matplotlib h5py astropy sphinx numpydoc
 
 (Use "conda deactivate" when done, but not done yet...))
@@ -129,7 +130,7 @@ curl https://spdf.gsfc.nasa.gov/pub/software/cdf/dist/cdf39_2/macosx/src_distrib
 tar -zxvf cdf39_2-dist-cdf.tar.gz
 cd cdf39_2-dist-main
 # So we can override this later
-sed -i '' 's/LDLIB=-L\$(XCODEDir)/LDLIB?=-L\$(XCODEDir)/' Makefile
+sed -i '' 's/LDLIB=-L\$(XCODEDir)/LDLIB?=-L\$(XCODEDir)/' Makefile-classic
 # if you need real xcodeversion, use this, but "10.2" gets the new codepath
 # pkgutil --pkg-info=com.apple.pkg.CLTools_Executables
 # For Apple Silicon
@@ -180,16 +181,16 @@ https://www.stereolabs.com/docs/docker/building-arm-container-on-x86
 https://stackoverflow.com/questions/70872114/x86-docker-image-on-arm
 https://github.com/pypa/manylinux/
 
-Fixing wheel metadata version
------------------------------
+Wheel metadata versions
+-----------------------
+We no longer need to roll back to metadata 2.0 and can use 2.1 directly.
 
 Wheels are built with metadata 2.1. Support for this was included in
 setuptools 38.0 (SpacePy requires 44.1.1) and wheel 0.31.0
 (0.34.2). The pip changelog doesn't note when this support was added,
 but 10.0 came out about the same time as wheel 0.31.0, and we require
 20.0.2. build had no releases before 2020; wheel 0.31 was released and
-PEP 566 accepted in 2018. So we no longer need to roll back to
-metadata 2.0 and can use 2.1 directly.
+PEP 566 accepted in 2018.
 
 General notes on binaries
 -------------------------
