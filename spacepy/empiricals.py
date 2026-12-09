@@ -170,12 +170,12 @@ def getPlasmaPause(ticks, model='M2002', LT='all', omnivals=None):
         #now test for sanity of input
         try:
             assert isinstance(omnivals, dict)
-        except:
+        except Exception:
             raise TypeError('Not a valid input type for omnivals, expected spacepy.datamodel.SpaceData')
         try:
             assert 'UTC' in omnivals
             assert 'Kp' in omnivals
-        except:
+        except Exception:
             raise KeyError('Required data not found in input dict-like (omnivals)')
         omdat = omnivals
 
@@ -712,7 +712,7 @@ def getSolarRotation(ticks, rtype='carrington', fp=False, reverse=False):
                 if not fp:
                     rotation = int(rotation)
                 return rotation
-            except:
+            except Exception:
                 raise RuntimeError('Unidentified problem with input time {0} in getSolarRotation'.format(ticks))
         if isinstance(ticks, spt.Ticktock):
             rotation = [total_seconds(tt-start_date)/total_seconds(length) for tt in ticks.UTC]
@@ -721,7 +721,7 @@ def getSolarRotation(ticks, rtype='carrington', fp=False, reverse=False):
             try:
                 rotation = [total_seconds(tt-start_date)/total_seconds(length) for tt in ticks]
                 rotation = np.array(rotation) + 1
-            except:
+            except Exception:
                 raise RuntimeError('Unidentified problem with input time {0} in getSolarRotation'.format(ticks))
         if not fp:
             rotation = rotation.astype(int)

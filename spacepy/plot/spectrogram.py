@@ -214,7 +214,7 @@ class Spectrogram(dm.SpaceData):
             self[key] = data[key]
             try:
                 self[key].attrs = data[key].attrs
-            except:
+            except Exception:
                 pass
         # do the spectrogram
         self._computeSpec()
