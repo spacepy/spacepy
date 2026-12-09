@@ -330,19 +330,19 @@ class TestScanAsciiHeader(unittest.TestCase):
         Build multi-entry ascii .outs file from existing single-entry file.
         '''
 
-        with open(self.files_single[-1], 'r') as f:
+        with open(self.files_single[-1], 'rb') as f:
             lines = f.readlines()
 
-        with open(self.file_multi, 'w') as f:
+        with open(self.file_multi, 'wb') as f:
             # First entry:
             f.writelines(lines)
             # Second entry:
             f.write(lines[0])
-            f.write('      10  2.0000000000E+01  2  0 15\n')
+            f.write(b'      10  2.0000000000E+01  2  0 15\n')
             f.writelines(lines[2:])
             # Third entry:
             f.write(lines[0])
-            f.write('      20  3.0000000000E+01  2  0 15\n')
+            f.write(b'      20  3.0000000000E+01  2  0 15\n')
             f.writelines(lines[2:])
 
     def tearDown(self):
@@ -373,7 +373,8 @@ class TestScanAsciiHeader(unittest.TestCase):
             for known in self.knownMulti:
                 info = pb._scan_ascii_header(data, *props[1:])
                 for key in known:
-                    self.assertEqual(info[key], known[key])
+                    with self.subTest(key=key):
+                        self.assertEqual(info[key], known[key])
 
 
 class TestIdlFile(unittest.TestCase):
