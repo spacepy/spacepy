@@ -425,6 +425,15 @@ class VariableChecks(object):
                 elif numpy.can_cast(numpy.asanyarray(v.attrs['FILLVAL']),
                                     v.dtype):
                     is_fill = data == v.attrs['FILLVAL']
+            # NaN is not a valid value (FILLVAL is for missing data)
+            if (whichmin in v.attrs or whichmax in v.attrs) \
+               and numpy.issubdtype(v.dtype, numpy.floating):
+                nan_count = numpy.count_nonzero(
+                    numpy.logical_and(numpy.isnan(data),
+                                      numpy.logical_not(is_fill)))
+                if nan_count:
+                    errs.append('{} NaN value{}; use FILLVAL for missing data.'
+                                .format(nan_count, '' if nan_count == 1 else 's'))
         for which in (whichmin, whichmax):
             if not which in v.attrs:
                 continue
@@ -471,8 +480,9 @@ class VariableChecks(object):
             if not rng or not len(v): #nothing to compare
                 continue
             #Always put numpy array on the left so knows to do element compare
-            idx = (data < attrval) if which == whichmin \
-                  else (data > attrval)
+            with numpy.errstate(invalid='ignore'): # NaN already reported
+                idx = (data < attrval) if which == whichmin \
+                      else (data > attrval)
             idx = numpy.logical_and(idx, numpy.logical_not(is_fill))
             if idx.any():
                 direction = 'under' if which == whichmin else 'over'
