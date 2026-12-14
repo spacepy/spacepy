@@ -15,7 +15,9 @@ import shutil
 import random
 import re
 import tempfile
+import types
 import unittest
+from unittest import mock
 import warnings
 from contextlib import contextmanager
 
@@ -32,7 +34,7 @@ import spacepy.time
 import spacepy.toolbox as tb
 
 __all__ = ['PickleAssembleTests', 'SimpleFunctionTests', 'TBTimeFunctionTests',
-           'ArrayBinTests', 'TBPlotTests']
+           'ArrayBinTests', 'TBPlotTests', 'UpdateTests']
 
 @contextmanager
 def mockRawInput(mock):
@@ -1362,6 +1364,137 @@ class TBPlotTests(spacepy_testing.TestPlot):
         self.assertAlmostEqual(-3.173718043,  # bin_edges[0]
                                bars[0].get_x())
         self.assertEqual(10, len(bars.errorbar[2][0].get_segments()))
+
+
+class UpdateTests(unittest.TestCase):
+    """Tests for update, _crawl_yearly, and _get_cdaweb_omni2"""
+
+    def _make_mock_get_url(self, cached_calls):
+        base_html = b'<a href="2024/">2024/</a>'
+        year_html = b'<a href="omni2_h0_mrg1hr_20240101_v01.cdf">file</a>'
+
+        def fake_get_url(url, outfile=None, reporthook=None, cached=False,
+                         keepalive=False, conn=None):
+            if outfile is None:
+                data = year_html if url.endswith('/2024/') else base_html
+                return (data, conn) if keepalive else data
+            cached_calls.append(cached)
+            if cached and os.path.exists(outfile):
+                return (None, conn) if keepalive else None
+            with open(outfile, 'wb') as f:
+                f.write(b'cdf')
+            return (b'cdf', conn) if keepalive else b'cdf'
+
+        return fake_get_url
+
+    def test_crawl_yearly_cached_and_return_unchanged(self):
+        """_crawl_yearly returns filenames when return_unchanged=True"""
+        td = tempfile.mkdtemp()
+        try:
+            cdf_path = os.path.join(td, 'omni2_h0_mrg1hr_20240101_v01.cdf')
+            with open(cdf_path, 'wb') as f:
+                f.write(b'cdf')
+            cached_calls = []
+            fake_get_url = self._make_mock_get_url(cached_calls)
+            with mock.patch.object(tb, 'get_url', side_effect=fake_get_url), \
+                    mock.patch.dict(spacepy.config, {'keepalive': False}):
+                res_cached = tb._crawl_yearly(
+                    'https://example.invalid/omni2/',
+                    r'omni2_h0_mrg1hr_\d{8}_v\d+\.cdf',
+                    td, name='OMNI2', cached=True)
+                self.assertIsNone(res_cached)
+                res_forced = tb._crawl_yearly(
+                    'https://example.invalid/omni2/',
+                    r'omni2_h0_mrg1hr_\d{8}_v\d+\.cdf',
+                    td, name='OMNI2', cached=True, return_unchanged=True)
+                self.assertEqual(
+                    ['omni2_h0_mrg1hr_20240101_v01.cdf'], res_forced)
+                self.assertEqual([True, True], cached_calls)
+        finally:
+            shutil.rmtree(td)
+
+    def test_update_omni2_regenerates_hdf5_and_passes_cached(self):
+        """update(omni2=True) rebuilds missing HDF5 and passes cached arg"""
+        import spacepy.datamodel as dm
+
+        td = tempfile.mkdtemp()
+        try:
+            datadir = os.path.join(td, 'data')
+            cdfs_dir = os.path.join(datadir, 'omni2cdfs')
+            os.makedirs(cdfs_dir)
+            cdf_file = os.path.join(
+                cdfs_dir, 'omni2_h0_mrg1hr_20240101_v01.cdf')
+            with open(cdf_file, 'wb') as f:
+                f.write(b'cdf')
+            h5_file = os.path.join(datadir, 'omni2data.h5')
+
+            all_cdf_keys = [
+                'ABS_B', 'AE', 'AL_INDEX', 'AP_INDEX', 'AU_INDEX', 'BX_GSE',
+                'BY_GSE', 'BZ_GSE', 'BY_GSM', 'BZ_GSM', 'Beta', 'Day', 'DST',
+                'E', 'F', 'F10_INDEX', 'HR', 'IMF', 'IMF_PTS', 'KP',
+                'Mach_num', 'MFLX', 'Mgs_mach_num', 'N', 'PC_N_INDEX', 'PHI-V',
+                'PHI_AV', 'PLS', 'PLS_PTS', 'PR-FLX_1', 'PR-FLX_10',
+                'PR-FLX_2', 'PR-FLX_30', 'PR-FLX_4', 'PR-FLX_60', 'Pressure',
+                'R', 'Ratio', 'Rot#', 'SIGMA-ABS_B', 'SIGMA-B', 'SIGMA-Bx',
+                'SIGMA-By', 'SIGMA-Bz', 'SIGMA-N', 'SIGMA-PHI-V', 'SIGMA-T',
+                'SIGMA-THETA-V', 'SIGMA-V', 'SIGMA-ratio',
+                'Solar_Lyman_alpha', 'T', 'THETA-V', 'THETA_AV', 'V', 'YR',
+            ]
+
+            def fake_concat(_cdfs):
+                sd = dm.SpaceData()
+                sd['Epoch'] = dm.dmarray(
+                    [datetime.datetime(2024, 1, 1, 0, 0)], dtype=object)
+                for k in all_cdf_keys:
+                    sd[k] = dm.dmarray([1.0], dtype=numpy.float32)
+                return sd
+
+            fake_istp = types.SimpleNamespace(nanfill=lambda v: None)
+            fake_pycdf = types.SimpleNamespace(
+                CDF=lambda p: p,
+                concatCDF=fake_concat,
+                istp=fake_istp,
+            )
+
+            cached_calls = []
+            fake_get_url = self._make_mock_get_url(cached_calls)
+            to_hdf5_calls = []
+
+            def fake_to_hdf5(fname, data):
+                to_hdf5_calls.append(fname)
+                with open(fname, 'wb') as f:
+                    f.write(b'h5')
+
+            with mock.patch.object(spacepy, 'DOT_FLN', td), \
+                    mock.patch.dict(
+                        spacepy.config,
+                        {'omni2_url': 'https://example.invalid/omni2/',
+                         'keepalive': False}), \
+                    mock.patch.object(tb, 'get_url', side_effect=fake_get_url), \
+                    mock.patch.object(dm, 'toHDF5', side_effect=fake_to_hdf5), \
+                    mock.patch.object(
+                        spacepy, 'pycdf', fake_pycdf, create=True), \
+                    mock.patch.dict(
+                        sys.modules,
+                        {'spacepy.pycdf': fake_pycdf,
+                         'spacepy.pycdf.istp': fake_istp}):
+                # Missing HDF5 must be built even when cached CDF is unchanged
+                tb.update(omni2=True, cached=True)
+                self.assertTrue(os.path.exists(h5_file))
+                self.assertEqual([h5_file], to_hdf5_calls)
+                self.assertEqual([True], cached_calls)
+
+                # Existing HDF5 with unchanged cached CDF skips rebuild
+                tb.update(omni2=True, cached=True)
+                self.assertEqual(1, len(to_hdf5_calls))
+                self.assertEqual([True, True], cached_calls)
+
+                # cached=False must be passed through and rebuild HDF5
+                tb.update(omni2=True, cached=False)
+                self.assertEqual(2, len(to_hdf5_calls))
+                self.assertEqual([True, True, False], cached_calls)
+        finally:
+            shutil.rmtree(td)
 
 
 if __name__ == "__main__":
