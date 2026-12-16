@@ -5,9 +5,10 @@
 #bash ./Miniconda3-latest-MacOSX-arm64.sh -b -p ~/opt/miniconda
 PYVER=3.10
 ENVNAME=spacepy${PYVER//.}
-~/opt/miniconda/bin/conda create -y -n ${ENVNAME} python=${PYVER}
+CONDA_SUBDIR=osx-arm64 ~/opt/miniconda/bin/conda create -y -n ${ENVNAME} python=${PYVER}
 source ~/opt/miniconda/bin/activate ${ENVNAME}
-conda install -y python-build wheel gfortran~=11.2.0
+conda config --env --set subdir osx-arm64
+conda install -y python-build wheel gfortran~=11.3.0
 BUILD=python-build
 rm -rf build
 PYTHONNOUSERSITE=1 PYTHONPATH= SPACEPY_RELEASE=1 SDKROOT=/opt/MacOSX11.0.sdk ${BUILD} -w -n -x .
