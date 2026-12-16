@@ -675,7 +675,7 @@ def dictree(in_dict, verbose=False, spaces=None, levels=True, attrs=False,
 
 
 def _crawl_yearly(base_url, pattern, datadir, name=None, cached=True,
-                  startyear=None):
+                  startyear=None, return_unchanged=False):
     """Crawl files in a directory-by-year structure
 
     Parameters
@@ -700,6 +700,9 @@ def _crawl_yearly(base_url, pattern, datadir, name=None, cached=True,
         First year to crawl, as four-digit number or four-character string.
         If not specified, will download all years. If specified, will delete
         years prior to this which have already been downloaded.
+    return_unchanged : boolean (optional)
+        If True, return all mirrored filenames even when no files were
+        newly downloaded or deleted (default False).
 
     Returns
     -------
@@ -769,7 +772,7 @@ def _crawl_yearly(base_url, pattern, datadir, name=None, cached=True,
         progressbar(i + 1, 1, len(filenames))
     if conn is not None:
         conn.close()
-    return filenames if newdata else None
+    return filenames if (filenames and (newdata or return_unchanged)) else None
 
 
 def _get_qindenton_daily(qd_daily_url=None, cached=True, startyear=None):
@@ -886,7 +889,7 @@ def _assemble_qindenton_daily(qd_daily_dir):
     return omnidata
 
 
-def _get_cdaweb_omni2(omni2url=None):
+def _get_cdaweb_omni2(omni2url=None, cached=True, force=False):
     """Download the OMNI2 data from SPDF
 
     Parameters
@@ -895,6 +898,13 @@ def _get_cdaweb_omni2(omni2url=None):
         Base of the OMNI2 data at SPDF, in hourly CDF form. This URL
         should point to the directory containing the yearly directories.
         Default from ``omni2_url`` in config file.
+    cached : boolean (optional)
+        Only update files if timestamp on server is newer than
+        timestamp on local file (default). Set False to always
+        download files.
+    force : boolean (optional)
+        If True, read and return the mirrored CDF data even if no new
+        files were downloaded (default False).
 
     Returns
     -------
@@ -909,7 +919,8 @@ def _get_cdaweb_omni2(omni2url=None):
         omni2url = spacepy.config['omni2_url']
     datadir = os.path.join(spacepy.DOT_FLN, 'data', 'omni2cdfs')
     filenames = _crawl_yearly(omni2url, r'omni2_h0_mrg1hr_\d{8}_v\d+\.cdf',
-                              datadir, name='OMNI2')
+                              datadir, name='OMNI2', cached=cached,
+                              return_unchanged=force)
     if filenames is None:
         return None
     #Read and process
@@ -1363,7 +1374,9 @@ def update(all=True, QDomni=False, omni=False, omni2=False, leapsecs=False,
                 os.remove(omni2_fname_zip)
                 shutil.rmtree(td)
         else:
-            omnicdf = _get_cdaweb_omni2(omni2_url)
+            omnicdf = _get_cdaweb_omni2(
+                omni2_url, cached=cached,
+                force=not os.path.exists(omni2_fname_h5))
 
         if omnicdf is not None: #If no new data, skip all this
             #add RDT
