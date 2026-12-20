@@ -8,6 +8,18 @@ This document presents user-visible changes in each release of SpacePy.
    :depth: 2
    :local:
 
+Unreleased
+==========
+Bugfixes
+--------
+`.datamanager.rebin` now aligns one-dimensional bin coordinates with the
+requested axis when several axes have the same length. Weights now
+follow the samples when rebinning along an axis other than the last.
+Coordinates can be shared across the rebinned axis. Ambiguous alignments
+now warn, or raise ValueError if the inferred shape would broadcast over
+the rebinned axis. Insert singleton axes explicitly to disambiguate.
+Out-of-range negative axes are now rejected.
+
 0.8 Series
 ==========
 0.8.0 (2026-12-11)

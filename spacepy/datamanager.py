@@ -32,6 +32,7 @@ import operator
 import os.path
 import posixpath
 import re
+import warnings
 
 import numpy
 
@@ -813,7 +814,18 @@ def rebin(data, bindata, bins, axis=-1, bintype='mean',
     axes which are present must be either of size 1, or the same size as
     ``data``. So for ``data`` 100x5x20, ``bindata`` may be 100x5x20, or
     100, or 100x1x20, but not 100x20x5. This function will insert axes of
-    size 1 as needed to match dimensionality.
+    size 1 as needed to match dimensionality. If one-dimensional
+    ``bindata`` matches the length of ``axis``, it applies along that
+    axis even when another axis has the same length.
+
+    A singleton on the rebinned axis shares a coordinate across samples.
+    For other ambiguous alignments, this function warns and uses the
+    first matching axes in order. If that choice would require broadcasting
+    over the rebinned axis, this function raises ValueError instead.
+    Insert singleton axes to specify the alignment. For example,
+    with data of shape (2, 2, 2) and axis 0, reshape coordinates of shape
+    (1, 2) to (1, 2, 1) to vary along axis 1 or (1, 1, 2) to vary along
+    axis 2. Reshape weights and array half-widths the same way.
 
     Parameters
     ==========
@@ -1019,15 +1031,35 @@ def rebin(data, bindata, bins, axis=-1, bintype='mean',
                 else numpy.require(x, dtype=float)
     bintype = bintype.lower()
     assert bintype in ('mean', 'count', 'unc')
-    data = makefloat(data)
+    indata = makefloat(data)
     bindata = makefloat(bindata)
+    # Validate the original axis before converting negative indices.
+    axis = operator.index(axis)
+    data = numpy.rollaxis(indata, axis=axis, start=indata.ndim)
     if axis < 0:
-        axis = len(data.shape) + axis
-    binnedshape = _find_shape(data.shape, bindata.shape)
+        axis = data.ndim + axis
+    nsamples = data.shape[-1]
+    if bindata.ndim == 1 and bindata.size == nsamples:
+        # A length alone cannot distinguish axes of the same size.
+        binnedshape = [1] * data.ndim
+        binnedshape[axis] = bindata.size
+    else:
+        binnedshape = _find_shape(indata.shape, bindata.shape)
+        # Matching from both ends gives the earliest and latest possible
+        # positions. Moving only singleton axes leaves the shape unchanged.
+        if (bindata.ndim < data.ndim and binnedshape !=
+                _find_shape(indata.shape[::-1], bindata.shape[::-1])[::-1]):
+            message = 'Ambiguous bindata shape. Insert singleton axes.'
+            if binnedshape[axis] != nsamples:
+                # Do not introduce an ambiguous broadcast over samples.
+                raise ValueError(message)
+            warnings.warn(message + ' Using {}.'.format(binnedshape),
+                          stacklevel=2)
     if weights is not None:
         weights = makefloat(weights)
         assert weights.shape == bindata.shape
         weights = numpy.reshape(weights, binnedshape)
+        weights = numpy.rollaxis(weights, axis=axis, start=data.ndim)
     if bindatadelta is not None:
         if not numpy.isscalar(bindatadelta):
             bindatadelta = makefloat(bindatadelta)
@@ -1037,8 +1069,6 @@ def rebin(data, bindata, bins, axis=-1, bintype='mean',
                 bindatadelta, axis=axis, start=len(data.shape))
     # Add axes to match shapes. Move the axis to rebin to the end of the line.
     bindata = numpy.reshape(bindata, binnedshape)
-    indata = data # Holding a reference without transformations
-    data = numpy.rollaxis(data, axis=axis, start=len(data.shape))
     bindata = numpy.rollaxis(bindata, axis=axis, start=len(data.shape))
     nbins = len(bins) - 1
     # Get an array, last two axes of which are a matrix of
@@ -1081,6 +1111,9 @@ def rebin(data, bindata, bins, axis=-1, bintype='mean',
         select = overlap / (bindatamax - bindatamin)
     if weights is not None: # Apply weights to the inputs
         select = select * numpy.expand_dims(weights, axis=-2)
+    # matmul broadcasts batch dimensions, but not the sample dimension.
+    if select.shape[-1] == 1 and nsamples != 1:
+        select = numpy.broadcast_to(select, select.shape[:-1] + (nsamples,))
     # Add a degenerate dimension to the end of data, so now
     # the data end in dims (oldbin, newbin)
     data = numpy.expand_dims(data, axis=-1)
@@ -1093,7 +1126,8 @@ def rebin(data, bindata, bins, axis=-1, bintype='mean',
         select = select ** 2
     if numpy.may_share_memory(indata, data): # Don't overwrite input
         data = data.copy()
-    data[idx] = 0
+    if data.size: # Empty read-only views need no write
+        data[idx] = 0
     data_sum = numpy.matmul(select, data)[..., 0]
     data_sum[counts == 0] = numpy.nan
     counts[counts == 0] = 1 # Suppress error when nan/0
