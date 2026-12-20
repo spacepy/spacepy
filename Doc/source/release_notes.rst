@@ -8,6 +8,17 @@ This document presents user-visible changes in each release of SpacePy.
    :depth: 2
    :local:
 
+Unreleased
+==========
+Bugfixes
+--------
+`.datamanager.rebin` now retains small interval overlaps when an input
+endpoint rounds onto a bin edge. Interval calculations use at least
+double precision and rescale extreme coefficients for counts, means and
+uncertainties. With clipping, intervals entirely outside the bin range
+go to the nearest extreme bin. Nonpositive and nonfinite half-widths
+now raise ValueError.
+
 0.8 Series
 ==========
 0.8.0 (2026-12-11)
