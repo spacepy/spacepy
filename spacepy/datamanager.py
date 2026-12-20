@@ -794,6 +794,146 @@ def _find_shape(bigshape, littleshape):
     return tuple(newshape)
 
 
+def _interval_lengths(x, delta, edges, clip):
+    """Return intersection lengths and the corresponding input widths."""
+    def endpoint(offset):
+        # FastTwoSum subtracts the larger operand first to recover the
+        # rounding error. An infinite endpoint is beyond all finite edges.
+        value = x + offset
+        error = numpy.where(numpy.abs(x) >= delta,
+                            offset - (value - x), x - (value - offset))
+        return value, numpy.where(numpy.isfinite(value), error, 0.)
+
+    def overlap(left, right):
+        # min(upper, right) - max(lower, left) is the smallest of
+        # four differences. Subtract the edge before adding the tail.
+        length = (upper - left) + upper_error
+        numpy.minimum(length, (right - lower) - lower_error, out=length)
+        numpy.minimum(length, right - left, out=length)
+        numpy.minimum(length, span, out=length)
+        return numpy.maximum(length, 0, out=length)
+
+    lower, lower_error = endpoint(-delta)
+    upper, upper_error = endpoint(delta)
+    span = 2 * delta
+    length = overlap(edges[:-1], edges[1:])
+    width = span
+    if clip:
+        width = overlap(edges[0], edges[-1])
+        # With no surviving support assign the sample to the nearer end.
+        outside = width == 0
+        length[..., :1, :] += outside & (x < edges[0])
+        length[..., -1:, :] += outside & (x > edges[-1])
+        width[outside] = 1
+    return length, width
+
+
+def _rebin_dot(a, b, power=0):
+    """Return a mantissa and exponent for a nearly cancelling dot product."""
+    # Multiplying in floating point first can erase the whole residual.
+    # Align the products of the binary significands using Python integers.
+    ma, ea = numpy.frexp(a)
+    mb, eb = numpy.frexp(b)
+    bits = numpy.finfo(numpy.result_type(ma, mb)).nmant + 1
+    places = ea + eb + power - 2 * bits
+    scale = places.min()
+    value = sum((int(m) * int(n)) << int(p) for m, n, p in zip(
+        numpy.ldexp(ma, bits), numpy.ldexp(mb, bits), places - scale))
+    shift = value.bit_length()
+    return value / (1 << shift), scale + shift
+
+
+def _scaled_rebin(data, length, width, weights, power, mode):
+    """Accumulate extreme interval coefficients without squaring raw scales."""
+    def total(coeff, exponent, values=None, norm=False):
+        mantissa = coeff if values is None else coeff * values
+        # Each output has its own scale. Zero terms, including missing
+        # samples, must not determine that scale.
+        live = mantissa != 0
+        peak = numpy.max(numpy.where(live, exponent, numpy.iinfo('i').min),
+                         axis=-1)
+        peak = numpy.where(numpy.any(live, axis=-1), peak, 0)
+        terms = numpy.ldexp(mantissa, exponent - peak[..., None])
+        if norm:
+            return numpy.hypot.reduce(terms, axis=-1), peak
+        result = numpy.asarray(numpy.sum(terms, axis=-1))
+        if numpy.any(mantissa < 0) and numpy.any(mantissa > 0):
+            # Revisit only nearly cancelling outputs. Terms lost while
+            # scaling can matter here. Align the original significands.
+            size = numpy.sum(numpy.abs(terms), axis=-1)
+            cutoff = numpy.sqrt(numpy.finfo(terms.dtype).eps)
+            suspect = numpy.abs(result) < cutoff * size
+            exps = numpy.broadcast_to(exponent, mantissa.shape)
+            for i in numpy.flatnonzero(suspect):
+                idx = numpy.unravel_index(i, result.shape) if result.ndim else ()
+                y = (numpy.ones_like(coeff[idx]) if values is None else
+                     numpy.broadcast_to(values, mantissa.shape)[idx])
+                result[idx], peak[idx] = _rebin_dot(coeff[idx], y, exps[idx])
+        return result, peak
+
+    coeff, shift = numpy.frexp(length)
+    scale, offset = numpy.frexp(width)
+    coeff /= scale
+    power = power + shift - offset
+    if weights is not None:
+        scale, offset = numpy.frexp(weights)
+        coeff = coeff * scale
+        power = power + offset
+    # Process one output bin at a time. A shared coordinate vector
+    # must not expand into a full (batch, bins, samples) allocation.
+    missing = numpy.isnan(data)
+    observed = numpy.where(missing, 0., data)
+    values, offsets = numpy.frexp(observed)
+
+    def reduce_bin(j):
+        a = numpy.where(missing, 0., coeff[..., j, :])
+        exp = power[..., j, :]
+        count, shift = total(a, exp)
+        if mode == 'count':
+            return numpy.ldexp(count, shift)
+        num, exp = total(a, exp + offsets, values, mode == 'unc')
+        with numpy.errstate(over='ignore'):
+            return numpy.ldexp(num / numpy.where(count == 0, numpy.nan, count),
+                               exp - shift)
+
+    result = numpy.stack([reduce_bin(j) for j in range(coeff.shape[-2])],
+                         axis=-1)
+    if mode != 'count' and (weights is None or numpy.all(weights >= 0)):
+        # Rounding the quotient can overshoot the largest finite value.
+        # A nonnegative weighted mean or norm is bounded by the input.
+        bound = numpy.max(numpy.abs(observed), axis=-1, keepdims=True)
+        result = numpy.clip(result, -bound, bound)
+    return result
+
+
+def _interval_weights(centers, delta, bins, clip):
+    """Compute overlap fractions and retain lengths for extreme ratios."""
+    dtype = numpy.result_type(centers, numpy.asarray(delta),
+                              numpy.asarray(bins), numpy.float64)
+    x = numpy.expand_dims(numpy.asarray(centers, dtype=dtype), -2)
+    delta = numpy.asarray(delta, dtype=dtype)
+    if delta.ndim:
+        delta = numpy.expand_dims(delta, -2)
+    edges = numpy.asarray(bins, dtype=dtype)[:, None]
+    if numpy.any(delta <= 0) or not numpy.all(numpy.isfinite(delta)):
+        raise ValueError('bindatadelta must be finite and positive')
+
+    # A distant bound can overflow without limiting the intersection.
+    with numpy.errstate(over='ignore', invalid='ignore', under='ignore'):
+        length, width = _interval_lengths(x, delta, edges, clip)
+        wide = numpy.isinf(width)
+        power = None
+        if numpy.any(wide):
+            # Only replace overflowing lengths. Tiny finite bins could
+            # otherwise disappear when scaling the edges down.
+            small, span = _interval_lengths(x / 2, delta / 2, edges / 2, clip)
+            large = numpy.isinf(length)
+            length = numpy.where(large, small, length)
+            width = numpy.where(wide, span, width)
+            power = large.astype(int) - wide
+        return length / width, length, width, power
+
+
 def rebin(data, bindata, bins, axis=-1, bintype='mean',
           weights=None, clip=False, bindatadelta=None):
     """Rebin one axis of input data based on values of another array
@@ -860,8 +1000,14 @@ def rebin(data, bindata, bins, axis=-1, bintype='mean',
         the ``bindata``, allowing a single input value to be split between
         output bins. Must be scalar, or same shape as ``bindata``. Note that
         input values are not weighted by the bin width, but by number of
-        input values or by ``weights``. (Combining ``weights`` with
-        ``bindatadelta`` is not comprehensively tested.)
+        input values or by ``weights``. Half-widths must be finite and
+        positive. Use increasing bin edges. Overlap fractions use at
+        least double precision. A small overlap can contribute even
+        when a rounded endpoint equals a bin edge. When clipping, the
+        fractions are normalized over the part inside the bin range.
+        A wholly external interval, including one just touching the
+        outer edge, goes to the nearest extreme bin. A very small count
+        may round to zero even when its mean or uncertainty is finite.
 
     Returns
     =======
@@ -1060,31 +1206,36 @@ def rebin(data, bindata, bins, axis=-1, bintype='mean',
                 numpy.arange(nbins, dtype=int), outbin_shape),
             dtype=int)
     else:
-        bindatamin = bindata - bindatadelta
-        bindatamax = bindata + bindatadelta
-        if clip:
-            bindatamin[bindatamin < bins[0]] = bins[0]
-            bindatamax[bindatamax > bins[-1]] = bins[-1]
-        # The edges of the output and input bins, on a common shape
-        # that ends with (outputbins, inputbins)
-        bindatamin = numpy.expand_dims(bindatamin, axis=-2)
-        bindatamax = numpy.expand_dims(bindatamax, axis=-2)
-        binmin = numpy.reshape(bins[:-1], outbin_shape)
-        binmax = numpy.reshape(bins[1:], outbin_shape)
-        # Overlap of input/output bins, if it exists,  ends when either does
-        overlap_top = numpy.minimum(bindatamax, binmax)
-        # And it start at the higher of the two
-        overlap_bottom = numpy.maximum(bindatamin, binmin)
-        # No overlap if top < bottom
-        overlap = numpy.maximum(overlap_top - overlap_bottom , 0)
-        # Normalize the overlap to fraction of the input bin
-        select = overlap / (bindatamax - bindatamin)
+        select, length, width, power = _interval_weights(
+            bindata, bindatadelta, bins, clip)
+        data = data.astype(numpy.result_type(data, select), copy=False)
+        # Up to three factors are squared. Exponents within +/-160
+        # leave room to accumulate the products in binary64.
+        def extreme(a):
+            mag = numpy.abs(a)
+            return numpy.any((mag > 2.**160) | ((mag != 0) & (mag < 2.**-160)))
+        if weights is not None:
+            weights = weights.astype(numpy.result_type(weights, select),
+                                     copy=False)
+        scaled = (power is not None
+                  or numpy.any((length > 0) & (select < 2.**-160))
+                  or (weights is not None and extreme(weights))
+                  or (bintype != 'count' and extreme(data)))
     if weights is not None: # Apply weights to the inputs
-        select = select * numpy.expand_dims(weights, axis=-2)
+        with numpy.errstate(under='ignore'):
+            select = select * numpy.expand_dims(weights, axis=-2)
     # Add a degenerate dimension to the end of data, so now
     # the data end in dims (oldbin, newbin)
     data = numpy.expand_dims(data, axis=-1)
     idx = numpy.isnan(data)
+    if (bindatadelta is not None and scaled and data.size and select.size
+            and select.shape[-1] == data.shape[-2]):
+        if weights is not None:
+            weights = numpy.expand_dims(weights, -2)
+        with numpy.errstate(under='ignore'):
+            result = _scaled_rebin(data[..., 0], length, width, weights,
+                                   0 if power is None else power, bintype)
+        return numpy.rollaxis(result, axis=-1, start=axis)
     counts = numpy.matmul(select, ~idx)[..., 0]
     if bintype == 'count':
         return numpy.rollaxis(counts, axis=-1, start=axis)
@@ -1095,6 +1246,17 @@ def rebin(data, bindata, bins, axis=-1, bintype='mean',
         data = data.copy()
     data[idx] = 0
     data_sum = numpy.matmul(select, data)[..., 0]
+    if (bindatadelta is not None and bintype == 'mean'
+            and numpy.any(data < 0) and numpy.any(data > 0)):
+        # Re-sum individual ill-conditioned dot products, so a small
+        # overlap is not lost between large opposite contributions.
+        size = numpy.matmul(numpy.abs(select), numpy.abs(data))[..., 0]
+        cutoff = numpy.sqrt(numpy.finfo(data_sum.dtype).eps)
+        suspect = numpy.abs(data_sum) < cutoff * size
+        a, y = numpy.broadcast_arrays(select, data.swapaxes(-1, -2))
+        for pos in numpy.argwhere(suspect):
+            idx = tuple(pos)
+            data_sum[idx] = numpy.ldexp(*_rebin_dot(a[idx], y[idx]))
     data_sum[counts == 0] = numpy.nan
     counts[counts == 0] = 1 # Suppress error when nan/0
     if bintype == 'unc':

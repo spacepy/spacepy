@@ -739,6 +739,102 @@ class DataManagerBinningTests(unittest.TestCase):
         numpy.testing.assert_allclose(
             expected, rebinned)
 
+    def testRebinIntervalContact(self):
+        """The exact endpoint can pass an edge even if the sum rounds to it"""
+        rebin = spacepy.datamanager.rebin
+        x = numpy.nextafter(1., 2.)
+        # x + 2 is exactly 3 + 2**-52 before rounding. The interval
+        # has width four, so 2**-54 of it lies in [3, 4).
+        for sign in (1, -1):
+            edges = sorted([3. * sign, 4. * sign])
+            for clip in (False, True):
+                for mode, expected in (('count', 1. if clip else 2.**-54),
+                                       ('mean', 7.), ('unc', 7.)):
+                    result = rebin([7.], [sign * x], edges, bintype=mode,
+                                   bindatadelta=2., clip=clip)
+                    numpy.testing.assert_array_equal(result, [expected])
+            for tag in (1., numpy.nextafter(1., 0.)):
+                result = rebin([7.], [sign * tag], edges, bintype='count',
+                               bindatadelta=2.)
+                numpy.testing.assert_array_equal(result, [0.])
+
+    def testRebinIntervalRoundedWidth(self):
+        """Preserve both unequal positive tails and intervals below one ulp"""
+        rebin = spacepy.datamanager.rebin
+        # One and three units of 2**-52 extend beyond the edge.
+        x = 1. + numpy.array([1., 3.]) * 2.**-52
+        for mode, expected in (('count', 2.**-52), ('mean', 7.),
+                               ('unc', numpy.sqrt(4.**2 + 24.**2) / 4)):
+            result = rebin([4., 8.], x, [3., 4.], bintype=mode,
+                           bindatadelta=numpy.array([2., 2.]))
+            numpy.testing.assert_allclose(result, [expected], rtol=1e-15,
+                                          atol=0)
+        for dtype in (numpy.float32, numpy.float64):
+            result = rebin([2.], numpy.array([1.], dtype=dtype), [0., 1., 2.],
+                           bintype='count', bindatadelta=2.**-60)
+            numpy.testing.assert_array_equal(result, [.5, .5])
+
+    def testRebinIntervalClipping(self):
+        """Disjoint and externally touching samples go to the extreme bins"""
+        rebin = spacepy.datamanager.rebin
+        x = [-4., -1., 3., 6.]
+        for clip, expected in ((False, [0., 0.]), (True, [1., 12.])):
+            counts = rebin([1., numpy.nan, 1., 1.], x, [0., 1., 2.],
+                           bintype='count', clip=clip, bindatadelta=1.,
+                           weights=[1., 2., 4., 8.])
+            numpy.testing.assert_array_equal(counts, expected)
+
+    def testRebinIntervalScale(self):
+        """Preserve conditional results even if a count rounds to zero"""
+        rebin = spacepy.datamanager.rebin
+        tiny = numpy.nextafter(0., 1.)
+        for mode in ('mean', 'unc'):
+            for edge in (2.**-800, tiny):
+                result = rebin([3.], [0.], [0., edge], bintype=mode,
+                               bindatadelta=1.)
+                numpy.testing.assert_array_equal(result, [3.])
+        large = numpy.finfo(float).max
+        counts = rebin([2.], [0.], [-large, 0., large], bintype='count',
+                       bindatadelta=large)
+        numpy.testing.assert_array_equal(counts, [.5, .5])
+
+    def testRebinIntervalWeightedScale(self):
+        """Separate the exponents of coefficients and measurements"""
+        rebin = spacepy.datamanager.rebin
+        for size in (2.**300, 2.**-300):
+            result = rebin([size, size], [0., 0.], [-1., 1.],
+                           bindatadelta=.5, weights=[size, size], bintype='unc')
+            numpy.testing.assert_allclose(result, [size / numpy.sqrt(2.)],
+                                          rtol=1e-15, atol=0)
+        # Scaling the entire row by its largest element loses the residual.
+        result = rebin([2.**700, -2.**700, 2.**-500], [0., 0., 0.],
+                       [-1., 1.], bindatadelta=1.)
+        numpy.testing.assert_array_equal(result, [2.**-500 / 3.])
+        result = rebin([2.**50, 2.**50, -2.**50], [0., 0., 0.],
+                       [-1., 1.], bindatadelta=.5, weights=[1., 2.**-53, 1.])
+        numpy.testing.assert_array_equal(result, [.0625])
+
+    def testRebinIntervalResidual(self):
+        """Keep the low product bits when two weighted terms cancel"""
+        eps = 2.**-52
+        for scale in (1., 2.**300):
+            values = numpy.array([-1., 1. + eps]) * scale
+            weights = numpy.array([1., 1. - eps])
+            # (1 + eps) * (1 - eps) rounds to 1 before subtracting 1.
+            for step in (1, -1):
+                result = spacepy.datamanager.rebin(
+                    values[::step], [0., 0.], [-1., 1.], bindatadelta=.5,
+                    weights=weights[::step])
+                numpy.testing.assert_array_equal(
+                    result, [-scale * eps**2 / (2 - eps)])
+
+    def testRebinIntervalInvalidWidth(self):
+        """Nonpositive and nonfinite half-widths give no uniform interval"""
+        for width in (0., -1., numpy.inf, numpy.nan, [1., 0.]):
+            with self.assertRaisesRegex(ValueError, 'finite and positive'):
+                spacepy.datamanager.rebin([2., 3.], [0., 1.], [0., 1.],
+                                          bindatadelta=width)
+
     def testRebinBindataAxis0Irregular(self):
         """Rebin data on axis 0 with irregular sampling"""
         bins = numpy.arange(0, 9, 4)
