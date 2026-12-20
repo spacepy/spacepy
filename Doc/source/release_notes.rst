@@ -57,6 +57,9 @@ points. Thanks Sammy Dabbas.
 
 Fixed errors when trying to load `.pybats.ram.PlasmaBoundary` files.
 
+`.istp.VariableChecks.validrange` now reports NaN values (which should be
+FILLVAL) as a validation failure instead of emitting a ``RuntimeWarning``.
+
 Other changes
 *************
 The IGRF provided with SpacePy (used in the default spacepy backend for
