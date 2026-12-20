@@ -911,6 +911,14 @@ class converterTestsCDF(unittest.TestCase):
         with spacepy.pycdf.CDF(self.testfile) as f:
             self.assertFalse(f['nrv'].rv())
 
+    def test_toCDF_scalar(self):
+        """Scalar variables are written as NRV"""
+        self.SDobj['scalar'] = dm.dmarray(5)
+        self.SDobj.toCDF(self.testfile)
+        with spacepy.pycdf.CDF(self.testfile) as f:
+            self.assertFalse(f['scalar'].rv())
+            self.assertEqual(5, f['scalar'][...])
+
 
 class JSONTests(unittest.TestCase):
     def setUp(self):

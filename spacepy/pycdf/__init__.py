@@ -1896,6 +1896,7 @@ class CDF(MutableMapping, spacepy.datamodel.MetaMixin):
         Each value of ``sd`` should be array-like and will be used as
         the contents of the variable; an attribute called ``attrs``, if
         it exists, will be made into attributes for that variable.
+        Scalar values are written as non-record-varying variables.
 
         Parameters
         ----------
@@ -1909,7 +1910,10 @@ class CDF(MutableMapping, spacepy.datamodel.MetaMixin):
         """
         with cls(filename, '') as cdffile:
             for k in sd:
-                cdffile[k] = sd[k]
+                if numpy.ndim(sd[k]) == 0:  # Scalar: can only be NRV
+                    cdffile.new(k, sd[k], recVary=False)
+                else:
+                    cdffile[k] = sd[k]
             cdffile.attrs.clone(sd.attrs)
 
     def _call(self, *args, **kwargs):

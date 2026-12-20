@@ -57,6 +57,9 @@ points. Thanks Sammy Dabbas.
 
 Fixed errors when trying to load `.pybats.ram.PlasmaBoundary` files.
 
+`.datamodel.toCDF` and `.pycdf.CDF.from_data` now write scalar
+(zero-dimensional) variables as non-record-varying instead of failing.
+
 Other changes
 *************
 The IGRF provided with SpacePy (used in the default spacepy backend for
