@@ -589,6 +589,104 @@ class DataManagerBinningTests(unittest.TestCase):
             expected, rebinned, atol=1e-20)
         self.assertTrue(numpy.isnan(rebinned[5, ...]).all())
 
+    def testRebinRepeatedLength(self):
+        """A 1D coordinate applies to the requested axis even for square data"""
+        data = numpy.array([[1., 2., 4.], [3., 6., 9.], [5., 7., 8.]])
+        bindata = numpy.array([1.5, 0.5, 0.5])
+        bins = numpy.array([0., 1., 2.])
+        for axis in (1, -1):
+            rebinned = spacepy.datamanager.rebin(
+                data, bindata, bins, axis=axis)
+            numpy.testing.assert_array_equal(
+                rebinned, [[3., 1.], [7.5, 3.], [7.5, 5.]])
+
+    def testRebinWeightsAxisZero(self):
+        """Weights follow samples along a non-final axis"""
+        data = numpy.array([[1., 2.], [5., 10.]])
+        bindata = numpy.array([0.25, 0.75])
+        bins = numpy.array([0., 1.])
+        weights = numpy.array([1., 3.])
+        for bintype, expected in (('mean', [[4., 8.]]),
+                                  ('count', [[4., 4.]]),
+                                  ('unc', numpy.sqrt([[226., 904.]]) / 4)):
+            rebinned = spacepy.datamanager.rebin(
+                data, bindata, bins, axis=0, weights=weights, bintype=bintype)
+            numpy.testing.assert_allclose(rebinned, expected, rtol=1e-14)
+
+    def testRebinSharedCoordinate(self):
+        """A single coordinate per column applies to every row"""
+        data = numpy.array([[1., 2.], [5., 10.]])
+        bindata = numpy.array([[0.25, 1.25]])
+        bins = numpy.array([0., 1., 2.])
+        for weights in (None, [[1., 1.]], [[1., 3.]]):
+            rebinned = spacepy.datamanager.rebin(
+                data, bindata, bins, axis=0, weights=weights)
+            numpy.testing.assert_array_equal(
+                rebinned, [[3., numpy.nan], [numpy.nan, 6.]])
+        counts = spacepy.datamanager.rebin(
+            data, bindata, bins, axis=0, weights=[[1., 3.]], bintype='count')
+        numpy.testing.assert_array_equal(counts, [[2., 0.], [0., 6.]])
+
+    def testRebinOmittedAxis(self):
+        """Only broadcast when the remaining dimensions also fit"""
+        rebin = spacepy.datamanager.rebin
+        bins = [0., 1., 2.]
+        data = numpy.arange(8.).reshape(1, 2, 2, 2)
+        coords = numpy.array([[[0.5, 1.5]], [[1.5, 0.5]]])
+        numpy.testing.assert_array_equal(
+            rebin(data, coords, bins, axis=numpy.uint64(2)),
+            rebin(data, coords[None, ...], bins, axis=2))
+        # For (2, 3, 3), (2, 3) could apply to either length-three axis.
+        with self.assertRaisesRegex(ValueError, 'singleton'):
+            rebin(numpy.ones((2, 3, 3)), numpy.ones((2, 3)), bins, axis=2)
+
+    def testRebinAmbiguousSharedCoordinate(self):
+        """Shared coordinates can still vary along different axes"""
+        rebin = spacepy.datamanager.rebin
+        data = numpy.ones((2, 2, 2))
+        coords = numpy.array([[0.5, 1.5]])
+        bins = [0., 1., 2.]
+        with self.assertRaisesRegex(ValueError, 'singleton'):
+            rebin(data, coords, bins, axis=0)
+        numpy.testing.assert_array_equal(
+            rebin(data, coords[..., None], bins, axis=0, bintype='count'),
+            [[[2, 2], [0, 0]], [[0, 0], [2, 2]]])
+        numpy.testing.assert_array_equal(
+            rebin(data, coords[:, None, :], bins, axis=0, bintype='count'),
+            [[[2, 0], [2, 0]], [[0, 2], [0, 2]]])
+
+    def testRebinAmbiguousAlignment(self):
+        """Report the inferred shape when retaining a first match"""
+        data = numpy.ones((2, 3, 3))
+        coords = numpy.array([[0.5, 1.5, 0.5], [0.5, 0.5, 1.5]])
+        for weights, expected in (
+                (None, [[2, 1, 1], [0, 1, 1]]),
+                ([[1, 2, 3], [4, 5, 6]], [[5, 5, 3], [0, 2, 6]])):
+            with self.assertWarnsRegex(UserWarning, r'singleton.*\(2, 3, 1\)'):
+                result = spacepy.datamanager.rebin(
+                    data, coords, [0., 1., 2.], axis=0, bintype='count',
+                    weights=weights)
+            expected = numpy.repeat(numpy.array(expected)[..., None], 3, axis=2)
+            numpy.testing.assert_array_equal(result, expected)
+
+    def testRebinAxisOutOfRange(self):
+        """A negative axis is normalized only once"""
+        for axis, n in ((-4, 2), (-3, 3), (2, 2)):
+            with self.assertRaises((IndexError, ValueError)):
+                spacepy.datamanager.rebin(
+                    numpy.ones((2, 3)), numpy.zeros(n), [0., 1.],
+                    axis=axis, weights=numpy.ones(n))
+
+    def testRebinEmptyReadOnly(self):
+        """An empty sample axis gives empty bins without writing to data"""
+        data = numpy.empty((0, 2, 0))
+        data.flags.writeable = False
+        rebinned = spacepy.datamanager.rebin(data, [], [0., 1.], axis=2)
+        self.assertEqual(rebinned.shape, (0, 2, 1))
+        rebinned = spacepy.datamanager.rebin(
+            data.reshape(2, 0), [], [0., 1.], axis=-1)
+        numpy.testing.assert_array_equal(rebinned, [[numpy.nan], [numpy.nan]])
+
     def testRebinSimpleDiffAxis(self):
         """Test rebinning of an array, simple case, different axis"""
         numpy.random.seed(0xdeadbeef)
