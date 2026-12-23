@@ -84,7 +84,8 @@ class Ticktock(MutableSequence):
     recalculation.
 
     The original input data will always be available as the ``data``
-    attribute.
+    attribute, except for strings with a ``dtype`` of ``TAI`` or ``GPS``,
+    where ``data`` is the elapsed time in seconds.
 
     .. versionchanged:: 0.2.2
        In earlier versions of SpacePy, most values were derived from the
@@ -129,6 +130,16 @@ class Ticktock(MutableSequence):
     The CDF data type is the older CDF_EPOCH time type, not the newer
     CDF_TIME_TT2000. It similarly cannot represent leap seconds. Year
     0 is considered a leap year.
+
+    Strings with a ``dtype`` of ``TAI`` or ``GPS`` are read as time in that
+    timescale. These have no leap seconds, so a string with second 60 raises
+    :exc:`ValueError`, as does a string with a time zone (including ``Z``).
+    A zone written as plain text in ``isoformat`` may not be recognized.
+    Strings with any other ``dtype`` are read as UTC.
+
+    .. versionchanged:: 0.9.0
+       Before, ``dtype`` was ignored for all strings, and they were read as
+       UTC.
 
     Other Parameters
     ================
@@ -184,7 +195,11 @@ class Ticktock(MutableSequence):
 
             if not isinstance(dtype, Callable):
                 if isinstance(self.data[0], (str, bytes)):
-                    dtype = 'ISO'
+                    if dtype is not None and dtype.upper() in ('TAI', 'GPS'):
+                        self.data = _isostr2elapsed(
+                            self.data, dtype.upper(), self._isofmt)
+                    else:
+                        dtype = 'ISO'
                 elif isinstance(self.data[0], datetime.datetime):
                     dtype = 'UTC'
                 elif HAVE_ASTROPY and isinstance(self.data[0],
@@ -1738,7 +1753,57 @@ def tickrange(start, end, deltadays, dtype=None):
     return ticks
 
 
-def dtstr2iso(dtstr, fmt='%Y-%m-%dT%H:%M:%S'):
+def _isostr2elapsed(dtstr, dtype, fmt):
+    """Convert strings in a timescale without leap seconds to elapsed seconds
+
+    Parameters
+    ==========
+    dtstr : sequence of str
+        Date + time representation, in the timescale ``dtype``.
+    dtype : str
+        Timescale of the strings, ``TAI`` or ``GPS``.
+    fmt : str
+        Format to try first, see :func:`dtstr2iso`.
+
+    Returns
+    =======
+    dmarray of float
+        Seconds since the epoch of the timescale.
+    """
+    epoch = {'TAI': datetime.datetime(1958, 1, 1),
+             'GPS': datetime.datetime(1980, 1, 6)}[dtype]
+    badzone = '{} time strings cannot have a time zone.'.format(dtype)
+    # strptime reads %Z without setting a tzinfo, and a format can have
+    # these zones as plain text
+    if '%Z' in fmt or any(
+            re.search(r'(?<![A-Z])(Z|UTC|GMT)$', s.strip().upper())
+            for s in np.require(dtstr, dtype='U').flat):
+        raise ValueError(badzone)
+
+    nozone = datetime.timezone(datetime.timedelta(0), 'none')
+
+    def refusezone(name, offset):
+        # dateutil also asks for a string with no zone. If not asked, it
+        # only warns on, and then ignores, a zone it does not know.
+        # Before 2.7.3 it does not accept None as the answer.
+        if name or offset is not None:
+            raise ValueError(badzone)
+        return nozone
+
+    _, parsed, offset = dtstr2iso(dtstr, fmt=fmt, _tzinfos=refusezone)
+    # Nonzero offset means the string was within a leap second
+    if np.any(offset):
+        raise ValueError(
+            '{} has no leap seconds, but input has second 60.'.format(dtype))
+    parsed = [p.replace(tzinfo=None) if p.tzinfo is nozone else p
+              for p in parsed.flat]
+    if any(p.tzinfo is not None for p in parsed):  # %z in fmt
+        raise ValueError(badzone)
+    return spacepy.datamodel.dmarray(
+        [(p - epoch).total_seconds() for p in parsed])
+
+
+def dtstr2iso(dtstr, fmt='%Y-%m-%dT%H:%M:%S', _tzinfos=None):
     """Convert a datetime string to a standard format
 
     Attempts to maintain leap second representation while converting
@@ -1817,7 +1882,8 @@ def dtstr2iso(dtstr, fmt='%Y-%m-%dT%H:%M:%S'):
         except ValueError:
             continue
     else:
-        UTC = np.frompyfunc(dup.parse, 1, 1)(dtstr)
+        UTC = np.frompyfunc(
+            lambda x: dup.parse(x, tzinfos=_tzinfos), 1, 1)(dtstr)
     isostr = np.vectorize(lambda x: x.strftime(fmt), otypes=['U'])(UTC)
     # Check that leap seconds are actually valid
     if len(leapidx):

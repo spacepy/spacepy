@@ -10,6 +10,7 @@ import datetime
 import io
 import itertools
 import unittest
+import unittest.mock
 import pickle
 import time
 import sys
@@ -1436,6 +1437,106 @@ class TimeClassTests(unittest.TestCase):
         t1 = t.Ticktock([6.93882013e+08, 6.93964813e+08], 'GPS')
         expected = t.Ticktock(['2002-01-01T01:00:00', '2002-01-02'])
         numpy.testing.assert_array_equal(t1.ISO, expected.ISO)
+
+    def test_TAIstringinput(self):
+        """Strings with dtype TAI are TAI, not UTC"""
+        tt = t.Ticktock(['2020-01-01T01:02:00', '2020-01-01T01:02:00.5'],
+                        dtype='TAI')
+        self.assertEqual('TAI', tt.data.attrs['dtype'])
+        expected = (datetime.datetime(2020, 1, 1, 1, 2)
+                    - datetime.datetime(1958, 1, 1)).total_seconds()
+        numpy.testing.assert_array_equal([expected, expected + 0.5], tt.TAI)
+        numpy.testing.assert_array_equal([expected, expected + 0.5], tt.data)
+        self.assertEqual(
+            datetime.datetime(2020, 1, 1, 1, 1, 23), tt.UTC[0])
+        # Same instant given as UTC
+        numpy.testing.assert_array_equal(
+            t.Ticktock('2020-01-01T01:01:23').TAI, tt.TAI[:1])
+
+    def test_GPSstringinput(self):
+        """Strings with dtype GPS are GPS, not UTC"""
+        for inval in ('2020-01-01T01:02:00', b'2020-01-01T01:02:00'):
+            tt = t.Ticktock(inval, dtype='gps')
+            self.assertEqual('GPS', tt.data.attrs['dtype'])
+            self.assertEqual(
+                datetime.datetime(2020, 1, 1, 1, 1, 42), tt.UTC[0])
+
+    def test_TAIGPSstringleapsecond(self):
+        """TAI and GPS have no leap seconds; do not guess at the time"""
+        for dtype in ('TAI', 'GPS'):
+            for inval in ('2016-12-31T23:59:60', '2016-12-31T23:59:60.5',
+                          '20161231 23:59:60', b'2016-12-31T23:59:60',
+                          ['2016-12-31T23:59:59', '2016-12-31T23:59:60'],
+                          '2020-01-01T23:59:60'):
+                with self.assertRaises(ValueError):
+                    t.Ticktock(inval, dtype=dtype)
+        with self.assertRaises(ValueError) as cm:
+            t.Ticktock('2016-12-31T23:59:60', dtype='TAI')
+        self.assertEqual('TAI has no leap seconds, but input has second 60.',
+                         str(cm.exception))
+        # The seconds on either side are one second apart
+        tai = t.Ticktock(['2016-12-31T23:59:59', '2017-01-01T00:00:00'],
+                         dtype='TAI').TAI
+        self.assertEqual(1, tai[1] - tai[0])
+        # And in UTC the leap second is still accepted
+        tai = t.Ticktock(['2016-12-31T23:59:59', '2016-12-31T23:59:60',
+                          '2017-01-01T00:00:00']).TAI
+        numpy.testing.assert_array_equal([1, 1], numpy.diff(tai))
+
+    def test_TAIGPSstringtimezone(self):
+        """A time zone is relative to UTC, so contradicts TAI and GPS"""
+        for dtype in ('TAI', 'GPS'):
+            for inval in ('2020-01-01T01:02:00Z', '2020-01-01T01:02:00.5z',
+                          '2020-01-01T01:02:00+00:00',
+                          '2020-01-01T01:02:00+05:00',
+                          '2020-01-01T01:02:00 UTC',
+                          '2020-01-01 01:02:00 EST',
+                          'Wed Jan  1 01:02:00 PST 2020',
+                          ['2020-01-01 01:02:00', '2020-01-01 01:02:00 CET']):
+                with self.assertRaises(ValueError) as cm:
+                    t.Ticktock(inval, dtype=dtype)
+                self.assertEqual(
+                    '{} time strings cannot have a time zone.'.format(dtype),
+                    str(cm.exception))
+            with self.assertRaises(ValueError):
+                t.Ticktock('2020-01-01 01:02:00 UTC', dtype=dtype,
+                           isoformat='%Y-%m-%d %H:%M:%S %Z')
+            for inval, fmt in (('UTC 2020-01-01 01:02:00', '%Z %Y-%m-%d %H:%M:%S'),
+                               ('2020-01-01 01:02:00+0500', '%Y-%m-%d %H:%M:%S%z'),
+                               ('Jan 01 01:02:00 UTC 2020', '%b %d %H:%M:%S %Z %Y'),
+                               ('2020-01-01 01:02:00 (UTC)', '%Y-%m-%d %H:%M:%S (%Z)')):
+                with self.assertRaises(ValueError):
+                    t.Ticktock(inval, dtype=dtype, isoformat=fmt)
+            # A word that only ends in a zone name is not a zone
+            self.assertEqual(
+                t.Ticktock('2020-01-01T01:02:00', dtype=dtype).UTC[0],
+                t.Ticktock('2020-01-01 01:02:00 Quartz', dtype=dtype,
+                           isoformat='%Y-%m-%d %H:%M:%S Quartz').UTC[0])
+            # Finding a zone leaves the warnings of the whole program alone
+            with unittest.mock.patch('warnings.simplefilter') as changed:
+                t.Ticktock('2020-01-01T01:02:00', dtype=dtype)
+                self.assertRaises(ValueError, t.Ticktock,
+                                  '2020-01-01 01:02:00 EST', dtype=dtype)
+            changed.assert_not_called()
+            # Month and weekday names, AM and PM are not zones
+            for inval in ('Wed Jan 1 2020 01:02:00', '1 Jan 2020 1:02 AM'):
+                self.assertEqual(
+                    t.Ticktock('2020-01-01T01:02:00', dtype=dtype).UTC[0],
+                    t.Ticktock(inval, dtype=dtype).UTC[0])
+
+    def test_UTCstringinput(self):
+        """Strings with other dtypes are still UTC"""
+        for dtype in (None, 'ISO', 'UTC', 'JD'):
+            tt = t.Ticktock(['2020-01-01T01:02:00'], dtype=dtype)
+            self.assertEqual('ISO', tt.data.attrs['dtype'])
+            self.assertEqual(
+                datetime.datetime(2020, 1, 1, 1, 2), tt.UTC[0])
+
+    def test_TAIstringtickrange(self):
+        """tickrange passes dtype on"""
+        tr = t.tickrange('2020-01-01', '2020-01-02', 1, dtype='TAI')
+        self.assertEqual(
+            datetime.datetime(2019, 12, 31, 23, 59, 23), tr.UTC[0])
 
     def test_GPSinput(self):
         """Regressions on GPS input, correct TAI/UTC conversions"""
