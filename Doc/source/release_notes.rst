@@ -8,6 +8,18 @@ This document presents user-visible changes in each release of SpacePy.
    :depth: 2
    :local:
 
+0.9 Series
+==========
+0.9.0 (unreleased)
+------------------
+Major bugfixes
+**************
+`~spacepy.time.Ticktock` now reads strings as TAI or GPS time if ``dtype``
+is ``TAI`` or ``GPS``. Before, ``dtype`` was ignored and the strings were
+read as UTC, so existing code that does this will get different times (in
+2020, by 37 seconds for TAI and 18 seconds for GPS). See the ``Notes`` of
+`~spacepy.time.Ticktock`.
+
 0.8 Series
 ==========
 0.8.0 (2026-12-11)
