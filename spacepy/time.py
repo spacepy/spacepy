@@ -1729,13 +1729,25 @@ def tickrange(start, end, deltadays, dtype=None):
     if isinstance(deltadays, datetime.timedelta):
         musec, sec = deltadays.microseconds / 86400000000., deltadays.seconds / 86400.
         deltat = musec + sec + deltadays.days
-        nticks = int((dmusec + dsec + diff.days) / deltat + 1)
-        trange = [Tstart.UTC[0] + deltadays * n for n in range(nticks)]
     else:
-        nticks = int((dmusec + dsec + diff.days) / float(deltadays) + 1)
-        trange = [Tstart.UTC[0] + datetime.timedelta(days=deltadays) * n for n in range(nticks)]
-    ticks = Ticktock(trange, 'UTC')
-    return ticks
+        deltat = float(deltadays)
+    nticks = int((dmusec + dsec + diff.days) / deltat + 1)
+    if nticks <= 0:
+        return Ticktock([], 'UTC')
+    step = (deltadays if isinstance(deltadays, datetime.timedelta)
+            else datetime.timedelta(days=deltadays))
+    start_utc = Tstart.UTC[0]
+    if (nticks >= 32 and type(start_utc) is datetime.datetime
+            and type(step) is datetime.timedelta):
+        # Anchor at the last datetime to preserve overflow checks on rounded steps.
+        # Offsets are wall-clock microseconds, even across a leap second.
+        last = start_utc + step * (nticks - 1)
+        trange = (np.datetime64(last, 'us')
+                  + np.arange(1 - nticks, 1, dtype=np.int64) * np.timedelta64(step)
+                  ).astype(object)
+    else:
+        trange = [start_utc + step * n for n in range(nticks)]
+    return Ticktock(trange, 'UTC')
 
 
 def dtstr2iso(dtstr, fmt='%Y-%m-%dT%H:%M:%S'):
@@ -1917,7 +1929,14 @@ def no_tzinfo(dt):
     """
     returnclass = type(dt)
     try:
-        retval = [val.replace(tzinfo=None) for val in dt]
+        if (returnclass in (np.ndarray, spacepy.datamodel.dmarray) and dt.ndim == 1
+                and dt.size >= 32 and type(dt[0]) is datetime.datetime
+                and dt[0].tzinfo is None):
+            # Native UTC arrays usually contain immutable, already-naive datetimes.
+            retval = [val if type(val) is datetime.datetime and val.tzinfo is None
+                      else val.replace(tzinfo=None) for val in dt]
+        else:
+            retval = [val.replace(tzinfo=None) for val in dt]
     except TypeError:  # was not an iterable, assume datetime
         return dt.replace(tzinfo=None)
     #special case: numpy ndarray - dmarray and masked array work, but not ndarray
