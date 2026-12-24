@@ -104,6 +104,50 @@ class TimeFunctionTests(unittest.TestCase):
             ans = t.tickrange(*val)
             numpy.testing.assert_equal(real_ans[i], ans.ISO)
 
+    def test_tickrange_utc_microseconds_over_leap(self):
+        """Wall-clock steps have the same UTC values in both directions over a leap."""
+        first = datetime.datetime(2016, 12, 31, 23, 59, 42, 250001)
+        step = datetime.timedelta(seconds=1)
+        expected = [first + i * step for i in range(43)]
+        for values, delta in ((expected, step), (expected[::-1], -step)):
+            result = t.tickrange(values[0], values[-1], delta)
+            numpy.testing.assert_array_equal(result.data, values)
+            numpy.testing.assert_array_equal(result.UTC, values)
+            self.assertEqual(numpy.count_nonzero(numpy.abs(numpy.diff(result.TAI)) == 2), 1)
+
+    def test_tickrange_microseconds_outside_nanosecond_range(self):
+        """An integer microsecond step keeps its precision in far-future UTC."""
+        first = datetime.datetime(2500, 1, 1, 0, 0, 0, 250001)
+        step = datetime.timedelta(microseconds=7)
+        expected = [first + i * step for i in range(48)]
+        result = t.tickrange(first, expected[-1] + datetime.timedelta(microseconds=1),
+                             step)
+        numpy.testing.assert_array_equal(result.UTC, expected)
+
+    def test_tickrange_rounded_float_overflow(self):
+        """Sub-microsecond steps still raise when rounding runs past datetime.max."""
+        end = datetime.datetime.max
+        start = end - datetime.timedelta(microseconds=50)
+        with self.assertRaises(OverflowError):
+            t.tickrange(start, end, 0.75 / 86400000000.)
+
+    def test_no_tzinfo_mixed_datetime_types(self):
+        """A mixed datetime array preserves folds and strips subclass timezones."""
+        class MyDatetime(datetime.datetime):
+            pass
+
+        plain = datetime.datetime(2020, 11, 1, 1, 30, fold=1)
+        aware = MyDatetime(2020, 11, 1, 3, tzinfo=datetime.timezone.utc)
+        original = spacepy.dmarray([plain, aware] * 20, attrs={'station': 'example'})
+        result = t.no_tzinfo(original)
+        self.assertEqual(result[0].fold, 1)
+        self.assertIsNone(result[1].tzinfo)
+        self.assertIsInstance(result[1], MyDatetime)
+        self.assertEqual(result.attrs, original.attrs)
+        result[0] = result[1]
+        self.assertEqual(original[0], plain)
+        self.assertIsNotNone(original[1].tzinfo)
+
     def test_tickrange3(self):
         """tickrange should return a known value for known input (test for bug #64 on SF tracker)"""
         inval = ('2009-01-01', '2010-12-31 23:00', datetime.timedelta(hours=1))
