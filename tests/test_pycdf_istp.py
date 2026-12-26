@@ -440,6 +440,32 @@ class VariablesTests(ISTPTestsBase):
         self.assertEqual('Dim 1 sized 2 but DEPEND_1 dep1 sized 3.', errs[0])
         self.assertEqual('Dim 2 sized 3 but DEPEND_2 dep2 sized 2.', errs[1])
         
+    def testMultiLayeredDepRV(self):
+        """Layered dependency where both dependencies are record-varying"""
+        self.cdf.new(
+            'Epoch', type=spacepy.pycdf.const.CDF_EPOCH,
+            data=[datetime.datetime(2010, 1, i + 1) for i in range(4)])
+        # Number of records, looks, energies; including matching sizes
+        for shape in ((4, 6, 5), (4, 6, 6), (4, 6, 4), (4, 4, 4)):
+            for lookrv in (True, False):
+                look = self.cdf.new(
+                    'look', recVary=lookrv,
+                    data=numpy.zeros(shape[:2] if lookrv else shape[1]))
+                if lookrv:
+                    look.attrs['DEPEND_0'] = 'Epoch'
+                energy = self.cdf.new('energy', data=numpy.zeros(shape))
+                energy.attrs['DEPEND_0'] = 'Epoch'
+                energy.attrs['DEPEND_1'] = 'look'
+                v = self.cdf.new('Data', data=numpy.zeros(shape))
+                v.attrs['DEPEND_0'] = 'Epoch'
+                v.attrs['DEPEND_1'] = 'look'
+                v.attrs['DEPEND_2'] = 'energy'
+                self.assertEqual(
+                    [], spacepy.pycdf.istp.VariableChecks.depsize(v),
+                    '{} {}'.format(shape, lookrv))
+                for k in ('look', 'energy', 'Data'):
+                    del self.cdf[k]
+
     def testDepSizeBadRV(self):
         """Depend size check with RV, non-depend 0 dep"""
         e = self.cdf.new(
