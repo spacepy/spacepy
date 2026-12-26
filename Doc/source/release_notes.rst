@@ -8,6 +8,16 @@ This document presents user-visible changes in each release of SpacePy.
    :depth: 2
    :local:
 
+0.9 Series
+==========
+0.9.0 (unreleased)
+------------------
+Major bugfixes
+**************
+`.irbempy.get_AEP8` now passes both energy bounds to IRBEM for
+``fluxtype='range'``. Previously, valid energy bins returned NaN.
+
+
 0.8 Series
 ==========
 0.8.0 (2026-12-11)
