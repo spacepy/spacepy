@@ -9,15 +9,18 @@ Copyright 2010-2012 Los Alamos National Security, LLC.
 
 import datetime as dt
 import matplotlib.axes
+import matplotlib.pyplot as plt
 import unittest
 import warnings
 import numpy as np
 import numpy.testing as ntest
+import scipy.stats
 
 import spacepy_testing
 from spacepy import seapy
 
-__all__ = ['SEATestsUniform', 'SEATests2dUniform', 'SEATestsUniWithBad', 'SeaClassExceptions']
+__all__ = ['SEATestsUniform', 'SEATests2dUniform', 'SEATestsUniWithBad', 'SeaClassExceptions',
+           'SeaSignifTests']
 
 
 class SEATestsUniform(unittest.TestCase):
@@ -259,6 +262,40 @@ class SeaClassExceptions(unittest.TestCase):
         with spacepy_testing.assertWarns(self, message='Too many epochs;'
                                          ' results are unlikely to be valid.'):
             seapy.Sea(self.unidata, self.time, list(range(0, 202, 2)), verbose=False)
+
+
+class SeaSignifTests(unittest.TestCase):
+    """Tests of the significance of the difference between two analyses"""
+
+    def setUp(self):
+        """Simple superposed epoch analysis"""
+        super(SeaSignifTests, self).setUp()
+        self.obj = seapy.Sea(list(range(100)), list(range(100)),
+                             [20, 40, 60, 80], verbose=False)
+
+    def testMannWhitney(self):
+        """Two-sided probability from Mann-Whitney test"""
+        rng = np.random.RandomState(42)
+        time = list(range(200))
+        epochs = list(range(20, 181, 10))
+        objs = []
+        for offset in (0., 0.5):
+            data = rng.normal(size=200) + offset
+            obj = seapy.Sea(data, time, epochs, window=3, verbose=False)
+            obj.sea(storedata=True)
+            objs.append(obj)
+        fig = seapy.sea_signif(objs[0], objs[1], test='U', show=False)
+        self.addCleanup(plt.close, fig)
+        prob = fig.axes[1].lines[0].get_ydata()
+        expected = [
+            scipy.stats.mannwhitneyu(x, y, alternative='two-sided')[1]
+            for x, y in zip(objs[0].datacube.T, objs[1].datacube.T)]
+        ntest.assert_allclose(prob, expected)
+
+    def testBadTest(self):
+        """Unknown test name"""
+        with self.assertRaises(NotImplementedError):
+            seapy.sea_signif(self.obj, self.obj, test='bad')
 
 
 class SEATests2dUniform(unittest.TestCase):
