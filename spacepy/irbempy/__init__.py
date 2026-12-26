@@ -2385,6 +2385,10 @@ def prep_irbem(ticks=None, loci=None, alpha=[], extMag='T01STORM', options=[1, 0
         # NaN fails every bin comparison in IRBEM, leaving the previous
         # sample's activity index in use. Pass its missing-data flag instead.
         kp[~np.isfinite(kp)] = badval
+    if 'Pdyn' in required and extMag != 'ALEX':
+        # IRBEM can return a finite field for NaN solar wind pressure.
+        pdyn = magin[_MAGKEYS.index('Pdyn'), :nTAI]
+        pdyn[~np.isfinite(pdyn)] = badval
     d['magin'] = magin
 
     # setup time array

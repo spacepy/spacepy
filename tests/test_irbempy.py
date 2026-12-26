@@ -289,6 +289,19 @@ class IRBEMBigTests(unittest.TestCase):
         self.assertTrue(np.isnan(actual['Blocal'][1]))
         self.assertTrue(np.isnan(actual['Bvec'][1]).all())
 
+    def test_get_Bfield_missing_Pdyn(self):
+        """Missing solar wind pressure invalidates only models using it."""
+        omni = dict(self.omnivals, Pdyn=np.array([1.07, np.nan]))
+        for model in ('T96', 'T01QUIET', 'T01STORM', 'T05'):
+            with self.subTest(model=model):
+                field = ib.get_Bfield(self.ticks, self.loci, model, omnivals=omni)
+                self.assertTrue(np.isfinite(field['Blocal'][0]))
+                self.assertTrue(np.isnan(field['Blocal'][1]))
+                self.assertTrue(np.isnan(field['Bvec'][1]).all())
+        field = ib.get_Bfield(self.ticks, self.loci, 'T89', omnivals=omni)
+        self.assertTrue(np.isfinite(field['Blocal']).all())
+        self.assertTrue(np.isnan(omni['Pdyn'][1]))
+
     def test_get_Bfield_partial_omni(self):
         """Supplying a subset must not shift inputs in the Fortran array."""
         sw = ('Dst', 'Pdyn', 'ByIMF', 'BzIMF')
