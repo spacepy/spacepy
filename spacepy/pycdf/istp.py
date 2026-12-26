@@ -237,9 +237,10 @@ class VariableChecks(object):
                 else:
                     continue #this is a different error
                 actual = list(dv.shape)
-                for ii in actual:
-                    if ii in ddv.shape:
+                for ii in ddv.shape:
+                    if ii in actual:
                         actual.remove(ii)
+                rv_removed = ddv.rv() # Record size already removed
                 if 'DEPEND_0' in dv.attrs:
                     # record varying
                     dd = dv.attrs['DEPEND_0']
@@ -250,10 +251,11 @@ class VariableChecks(object):
                         ddv = v.cdf_file[dd]
                     else:
                         continue #this is a different error
-                    for ii in actual:
-                        if ii in ddv.shape:
-                            actual.remove(ii)
-                    
+                    if not rv_removed:
+                        for ii in ddv.shape:
+                            if ii in actual:
+                                actual.remove(ii)
+
                 if len(actual) != 1:
                     errs.append('More complicated double dependency than taken into account.')
                     continue
