@@ -8,6 +8,17 @@ This document presents user-visible changes in each release of SpacePy.
    :depth: 2
    :local:
 
+0.9 Series
+==========
+0.9.0 (unreleased)
+------------------
+New features
+************
+Magnetic field calculations in `~spacepy.irbempy` now accept just the
+OMNI inputs used by the selected model. For example, T89 needs only Kp.
+ALEX still requires a complete OMNI record.
+
+
 0.8 Series
 ==========
 0.8.0 (2026-12-11)
