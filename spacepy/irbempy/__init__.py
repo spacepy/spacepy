@@ -71,7 +71,7 @@ and outside these limits invalid (NaN) values will be returned.
 - MEAD: Mead & Fairfield [1975] (uses 0<=Kp<=9 - Valid for rGEO<=17. Re)
 - T87SHORT: Tsyganenko short [1987] (uses 0<=Kp<=9 - Valid for rGEO<=30. Re)
 - T87LONG: Tsyganenko long [1987] (uses 0<=Kp<=9 - Valid for rGEO<=70. Re)
-- T89: Tsyganenko [1989] (uses 0<=Kp<=6 - Valid for rGEO<=70. Re)
+- T89: Tsyganenko [1989] (uses 0<=Kp<=9 - Valid for rGEO<=70. Re)
 - OPQUIET: Olson & Pfitzer quiet [1977] (default - Valid for rGEO<=15. Re)
 - OPDYN: Olson & Pfitzer dynamic [1988] (uses 5.<=dens<=50., 300.<=velo<=500.,
         -100.<=Dst<=20. - Valid for rGEO<=60. Re)
@@ -86,7 +86,7 @@ and outside these limits invalid (NaN) values will be returned.
         W1, W2, W3, W4, W5, W6 - no upper or lower limit for inputs - Valid for xGSM>=-15. Re)
 - TS07: Tsyganenko and Sitnov [2007] model, 2015 version. Uses specially calculated coefficient files.
 - TS07D2017: Tsyganenko and Sitnov [2007] model, 2017 version. Uses specially calculated coefficient files.
-- T89CBOBERG: Tsyganenko [1989], Boberg [1995] extensions (uses 0<=Kp<=9 and Dst)
+- T89CBOBERG: Tsyganenko [1989], Boberg [1995] extensions (uses 0<=Kp<=9 and optional Dst)
 
 
 Authors
@@ -263,6 +263,43 @@ def updateTS07Coeffs(path=None, force=False, verbose=False, **kwargs):
 
 
 # -----------------------------------------------
+# Row order of IRBEM's maginput array.
+_MAGKEYS = ('Kp', 'Dst', 'dens', 'velo', 'Pdyn', 'ByIMF', 'BzIMF',
+            'G1', 'G2', 'G3', 'W1', 'W2', 'W3', 'W4', 'W5', 'W6')
+
+# Model numbers and inputs follow set_magfield_inputs in onera_desp_lib.f.
+_T96_INPUTS = ('Dst', 'Pdyn', 'ByIMF', 'BzIMF')
+_EXT_MODELS = {
+    '0': (0, ()),
+    'MEAD': (1, ('Kp',)),
+    'T87SHORT': (2, ('Kp',)),
+    'T87LONG': (3, ('Kp',)),
+    'T89': (4, ('Kp',)),
+    'OPQUIET': (5, ()),
+    'OPDYN': (6, ('Dst', 'dens', 'velo')),
+    'T96': (7, _T96_INPUTS),
+    'OSTA': (8, ('Kp', 'Dst', 'Pdyn', 'BzIMF')),
+    'T01QUIET': (9, _T96_INPUTS + ('G1', 'G2')),
+    'T01STORM': (10, _T96_INPUTS + ('G2', 'G3')),
+    'T05': (11, _T96_INPUTS + ('W1', 'W2', 'W3', 'W4', 'W5', 'W6')),
+    # Keep the existing contract for ALEX. Its AL and BxIMF inputs
+    # (rows 17 and 18) are not yet supported by SpacePy.
+    'ALEX': (12, _MAGKEYS),
+    'TS07': (13, ()),
+    'TS07D2017': (14, ()),
+    'T89CBOBERG': (15, ('Kp',)),
+}
+
+
+def _lookup_omni(ticks, extMag):
+    """Fetch drivers once for a search, unless the model needs none."""
+    assert extMag in _EXT_MODELS, 'extMag not available: {0}'.format(extMag)
+    if not _EXT_MODELS[extMag][1]:
+        return {}
+    import spacepy.omni as omni
+    return omni.get_omni(ticks)
+
+
 def get_Bfield(ticks, loci, extMag='T01STORM', options=[1, 0, 0, 0, 0], omnivals=None):
     """
     Return magnetic field vector (in GEO) and magnitude
@@ -282,10 +319,10 @@ def get_Bfield(ticks, loci, extMag='T01STORM', options=[1, 0, 0, 0, 0], omnivals
                             'T01STORM', 'T05', 'ALEX', 'TS07', 'TS07D2017',
                             'T89CBOBERG']
         - options (optional list or array of integers length=5) : explained in Lstar
-        - omni values as dictionary (optional) : if not provided, will
-                                                 use OMNI module to
-                                                 look up
-        - (see Lstar documentation for further explanation)
+        - omnivals (dict, optional) : OMNI inputs for the external field
+            model (see `get_Lstar`). For example,
+            ``omnivals={'Kp': [1., 3.]}`` suffices for two times with T89.
+            If omitted, required inputs are looked up in OMNI.
 
     Returns
     -------
@@ -739,7 +776,7 @@ def find_LCDS(ticks, alpha, extMag='T01STORM', options=[1, 0, 0, 0, 0], omnivals
         GEOcoord[np.where(np.isclose(GEOcoord, badval))] = np.nan
 
     for idxt, tt in enumerate(ticks):
-        if not omnivals:
+        if omnivals is None:
             # prep_irbem will get omni if not specified, but to save on repeated calls, do it once here
             import spacepy.omni as omni
             omnivals = omni.get_omni(tt)
@@ -925,7 +962,7 @@ def find_LCDS_K(ticks, K, extMag='T01STORM', options=[1, 1, 3, 0, 0], omnivals=N
 
 
     for idxt, tt in enumerate(ticks):
-        if not omnivals:
+        if omnivals is None:
             # prep_irbem will get omni if not specified, but to save on repeated calls, do it once here
             import spacepy.omni as omni
             omnivals = omni.get_omni(tt)
@@ -1895,10 +1932,10 @@ def _get_Lstar(ticks, loci, alpha, extMag='T01STORM', options=[1, 0, 0, 0, 0],
             W1, W2, W3, W4, W5, W6 - no upper or lower limit for inputs - Valid for xGSM>=-15. Re)
         - TS07   : Tsyganenko and Sitnov [2007] model, 2015 version. Uses specially calculated coefficient files.
         - TS07D2017   : Tsyganenko and Sitnov [2007] model, 2017 version. Uses specially calculated coefficient files.
-        - T89CBOBERG : Tsyganenko [1989], Boberg [1995] extensions (uses 0<=Kp<=9 and Dst)
+        - T89CBOBERG : Tsyganenko [1989], Boberg [1995] extensions (uses 0<=Kp<=9 and optional Dst)
 
     OMNI contents
-        - Kp: value of Kp as in OMNI2 files but has to be double instead of integer type
+        - Kp: unscaled Kp index (0 to 9). SpacePy converts to tenths for IRBEM.
         - Dst: Dst index (nT)
         - dens: Solar Wind density (cm-3)
         - velo: Solar Wind velocity (km/s)
@@ -2100,7 +2137,8 @@ def get_Lstar(ticks, loci, alpha=90, extMag='T01STORM', options=[1, 0, 0, 0, 0],
                             'OPQUIET', 'OPDYN', 'T96', 'OSTA', 'T01QUIET', 'T01STORM',
                             'T05', 'ALEX', 'TS07', 'TS07D2017', 'T89CBOBERG']
         - options (optional list or array of integers length=5) : explained below
-        - omni values as dictionary (optional) : if not provided, will use lookup table
+        - omnivals (dict, optional) : OMNI inputs for the model (see Notes).
+            If omitted, required inputs are looked up in OMNI.
         - landi2lstar : if True, will use the faster landi2lstar routine if possible. This
             routine can only be used with OPQUIET+IGRF magnetic field models.
 
@@ -2139,17 +2177,26 @@ def get_Lstar(ticks, loci, alpha=90, extMag='T01STORM', options=[1, 0, 0, 0, 0],
         - OPDYN   : Olson & Pfitzer dynamic [1988] (uses 5.<=dens<=50., 300.<=velo<=500.,
             -100.<=Dst<=20. - Valid for rGEO<=60. Re)
         - T96	 : Tsyganenko [1996] (uses -100.<=Dst (nT)<=20., 0.5<=Pdyn (nPa)<10.,
-            abs(ByIMF) (nT)<1=0., abs(BzIMF) (nT)<=10. - Valid for rGEO<=40. Re)
+            abs(ByIMF) (nT)<=10., abs(BzIMF) (nT)<=10. - Valid for rGEO<=40. Re)
         - OSTA	: Ostapenko & Maltsev [1997] (uses dst,Pdyn,BzIMF, Kp)
-            T01QUIET: Tsyganenko [2002a,b] (uses -50.<Dst (nT)<20., 0.5<Pdyn (nPa)<=5.,
+        - T01QUIET: Tsyganenko [2002a,b] (uses -50.<Dst (nT)<20., 0.5<Pdyn (nPa)<=5.,
             abs(ByIMF) (nT)<=5., abs(BzIMF) (nT)<=5., 0.<=G1<=10., 0.<=G2<=10. - Valid for xGSM>=-15. Re)
         - T01STORM: Tsyganenko, Singer & Kasper [2003] storm  (uses Dst, Pdyn, ByIMF, BzIMF, G2, G3 -
             there is no upper or lower limit for those inputs - Valid for xGSM>=-15. Re)
         - T05	 : Tsyganenko & Sitnov [2005] storm  (uses Dst, Pdyn, ByIMF, BzIMF,
             W1, W2, W3, W4, W5, W6 - no upper or lower limit for inputs - Valid for xGSM>=-15. Re)
+        - ALEX: still requires the full OMNI record. SpacePy currently
+            passes zero for AL and BxIMF.
+        - TS07 and TS07D2017: use separate coefficient files.
+        - T89CBOBERG: uses Kp and optionally Dst.
 
     OMNI contents
-        - Kp: value of Kp as in OMNI2 files but has to be double instead of integer type
+        Except for ALEX, ``omnivals`` need only contain inputs used by the
+        selected model, one value per time. For T89CBOBERG, IRBEM estimates
+        Dst from Kp if Dst is omitted. G and W may be supplied as arrays
+        with three and six columns respectively, or as individual components.
+
+        - Kp: unscaled Kp index (0 to 9). SpacePy converts to tenths for IRBEM.
         - Dst: Dst index (nT)
         - dens: Solar Wind density (cm-3)
         - velo: Solar Wind velocity (km/s)
@@ -2250,7 +2297,7 @@ def get_Lstar(ticks, loci, alpha=90, extMag='T01STORM', options=[1, 0, 0, 0, 0],
         nblocks = ncpus
         blocklen = np.floor_divide(ncalc, ncpus)
         tt, cc = [], []
-        if omnivals:
+        if omnivals is not None:
             ov = []
         else:
             ov = [None] * nblocks
@@ -2262,7 +2309,7 @@ def get_Lstar(ticks, loci, alpha=90, extMag='T01STORM', options=[1, 0, 0, 0, 0],
                 endind = ncalc  # in last block, go to index of final time
             tt.append(ticks[startind:endind])  # chunk time tags
             cc.append(loci[startind:endind])  # chunk positions
-            if omnivals:
+            if omnivals is not None:
                 ov.append(get_ov(omnivals, startind, endind))
         inputs = [[tch, cch, alpha, extMag, options, oval, landi2lstar]
                   for tch, cch, oval in zip(tt, cc, ov)]
@@ -2306,51 +2353,38 @@ def prep_irbem(ticks=None, loci=None, alpha=[], extMag='T01STORM', options=[1, 0
     # setup mag array and move omni values
     # magin is Fortran-contiguous
     magin = np.zeros((nalp_max, ntime_max), np.float64, order='F')
-    magkeys = ['Kp', 'Dst', 'dens', 'velo', 'Pdyn', 'ByIMF', 'BzIMF',
-               'G1', 'G2', 'G3', 'W1', 'W2', 'W3', 'W4', 'W5', 'W6']
 
-    def fakeOMNI(npts, mk):
-        fakeomni = {}
-        for kk in magkeys:
-            fakeomni[kk] = [1]*npts
-        return fakeomni
-
-    # get omni values
+    assert extMag in _EXT_MODELS, 'extMag not available: {0}'.format(extMag)
+    d['kext'], required = _EXT_MODELS[extMag]
     if omnivals is None:
-        # No OMNI values provided so look up (requires data files)
-        if extMag.upper() not in ['0', 'OPQUIET', 'TS07', 'TS07D2017']:
-            import spacepy.omni as omni
-            omnivals = omni.get_omni(ticks)
-        # UNLESS we're asking for a static model...
-        # then we spoof the input as the numbers are irrelevant
-        # OR TS07, which uses special files
-        elif extMag.upper() in ('TS07', 'TS07D2017'):
-            # keep this separate, just in case TS07 params ever get passed in the usual way
-            omnivals = fakeOMNI(len(ticks), magkeys)
-        else:
-            omnivals = fakeOMNI(len(ticks), magkeys)
-    if 'G' in omnivals:
-        for n in range(1, 4):
-            dum = omnivals['G'][..., n-1]
-            if dum.ndim == 0:
-                dum = np.array([dum])
-            omnivals['G{0}'.format(n)] = dum
-        del omnivals['G']
-    if 'W' in omnivals:
-        for n in range(1, 7):
-            dum = omnivals['W'][..., n-1]
-            if dum.ndim == 0:
-                dum = np.array([dum])
-            omnivals['W{0}'.format(n)] = dum
-        del omnivals['W']
+        omnivals = _lookup_omni(ticks, extMag)
 
-    for iTAI in np.arange(nTAI):
-        for ikey, key in enumerate(magkeys):
-            magin[ikey, iTAI] = omnivals[key][iTAI]
+    # Expand grouped inputs without changing the caller's dictionary.
+    omnivals = dict(omnivals)
+    for group, count in (('G', 3), ('W', 6)):
+        if group in omnivals:
+            values = np.atleast_2d(omnivals[group])
+            for i in range(count):
+                omnivals[group + str(i + 1)] = values[:, i]
 
-    # multiply Kp*10 to look like omni database
-    # this is what irbem lib is looking for
-    magin[0, :] = magin[0, :]*10.
+    # Keep the fixed row layout, including any extra inputs supplied.
+    for row, key in enumerate(_MAGKEYS):
+        if key not in omnivals:
+            if key in required:
+                raise KeyError(key)
+            if extMag == 'T89CBOBERG' and key == 'Dst':
+                # The missing-value flag tells IRBEM to estimate Dst from Kp.
+                magin[row, :nTAI] = badval
+            continue
+        for i in range(nTAI):
+            magin[row, i] = omnivals[key][i]
+
+    kp = magin[0, :nTAI]
+    kp *= 10.  # IRBEM takes Kp in tenths.
+    if extMag in ('MEAD', 'T87SHORT', 'T87LONG', 'T89', 'T89CBOBERG'):
+        # NaN fails every bin comparison in IRBEM, leaving the previous
+        # sample's activity index in use. Pass its missing-data flag instead.
+        kp[~np.isfinite(kp)] = badval
     d['magin'] = magin
 
     # setup time array
@@ -2390,14 +2424,6 @@ def prep_irbem(ticks=None, loci=None, alpha=[], extMag='T01STORM', options=[1, 0
     d['xin1'] = xin1
     d['xin2'] = xin2
     d['xin3'] = xin3
-
-    # convert external magnetic field flag
-    extkeys = ['0', 'MEAD', 'T87SHORT', 'T87LONG', 'T89', 'OPQUIET', 'OPDYN', 'T96',
-               'OSTA', 'T01QUIET', 'T01STORM', 'T05', 'ALEX', 'TS07', 'TS07D2017',
-               'T89CBOBERG']
-    assert extMag in extkeys, 'extMag not available: {0}'.format(extMag)
-    kext = extkeys.index(extMag.upper())
-    d['kext'] = kext
 
     # calc at given pitch angles 'alpha'?
     degalpha = np.zeros(nalp_max, dtype=float)

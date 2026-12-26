@@ -271,6 +271,57 @@ class IRBEMBigTests(unittest.TestCase):
             with self.subTest(key=key):
                 numpy.testing.assert_almost_equal(actual[key], expected[key], decimal=5)
 
+    def test_get_Bfield_Kp_only(self):
+        """Changing only Kp should reproduce T89 with a full OMNI record."""
+        ticks = spacepy.time.Ticktock(['2020-01-01T00:00'] * 3, 'ISO')
+        loci = spacepy.coordinates.Coords([[6, 0, 0]] * 3, 'GSE', 'car')
+        kp = [0., 4., 9.]
+        actual = ib.get_Bfield(ticks, loci, 'T89', omnivals={'Kp': kp})
+        # Reference values with a complete OMNI record at each Kp.
+        numpy.testing.assert_allclose(actual['Blocal'],
+                                      [183.788437, 177.719842, 160.761915])
+
+    def test_get_Bfield_missing_Kp(self):
+        """A NaN must not reuse the previous sample's activity bin."""
+        actual = ib.get_Bfield(self.ticks, self.loci, 'T89',
+                               omnivals={'Kp': [4., np.nan]})
+        self.assertTrue(np.isfinite(actual['Blocal'][0]))
+        self.assertTrue(np.isnan(actual['Blocal'][1]))
+        self.assertTrue(np.isnan(actual['Bvec'][1]).all())
+
+    def test_get_Bfield_partial_omni(self):
+        """Supplying a subset must not shift inputs in the Fortran array."""
+        sw = ('Dst', 'Pdyn', 'ByIMF', 'BzIMF')
+        for model, keys in [('OPQUIET', ()), ('T89', ('Kp',)), ('T96', sw),
+                            ('T01STORM', sw + ('G',)), ('T05', sw + ('W',))]:
+            with self.subTest(model=model):
+                subset = {k: self.omnivals[k] for k in keys}
+                expected = ib.get_Bfield(self.ticks, self.loci, model,
+                                         omnivals=self.omnivals)
+                actual = ib.get_Bfield(self.ticks, self.loci, model,
+                                       omnivals=subset)
+                numpy.testing.assert_allclose(actual['Bvec'], expected['Bvec'],
+                                              equal_nan=False)
+                self.assertCountEqual(subset, keys)
+
+    def test_missing_omni_input(self):
+        """Do not supply a quiet-time value for a missing driver."""
+        with self.assertRaisesRegex(KeyError, 'Kp'):
+            ib.get_Bfield(self.ticks, self.loci, 'T89', omnivals={})
+        with self.assertRaisesRegex(KeyError, 'BzIMF'):
+            ib.get_Bfield(self.ticks, self.loci, 'T96', omnivals={
+                k: self.omnivals[k] for k in ('Dst', 'Pdyn', 'ByIMF')})
+
+    def test_get_Bfield_Boberg_no_Dst(self):
+        """IRBEM estimates Dst from Kp when given its missing-value flag."""
+        kp = [7., 8.]
+        expected = ib.get_Bfield(self.ticks, self.loci, 'T89CBOBERG',
+                                 omnivals=dict(self.omnivals, Kp=kp, Dst=[99999.] * 2))
+        actual = ib.get_Bfield(self.ticks, self.loci, 'T89CBOBERG',
+                               omnivals={'Kp': kp})
+        numpy.testing.assert_allclose(actual['Bvec'], expected['Bvec'],
+                                      equal_nan=False)
+
     def test_get_Bfield_Boberg(self):
         """test get_Bfield with Boberg-extended T89C"""
         omnivals = copy.deepcopy(self.omnivals)
