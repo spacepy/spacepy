@@ -1340,25 +1340,41 @@ def get_dtype(sysaxes):
 # -----------------------------------------------
 def get_AEP8(energy, loci, model='min', fluxtype='diff', particles='e'):
     """
-    will return the flux from the AE8-AP8 model
+    Return electron or proton flux from the AE8 or AP8 model.
 
     Parameters
     ----------
-        - energy (float) : center energy in MeV; if fluxtype=RANGE, then needs to be a list [Emin, Emax]
-        - loci (Coords)  : a Coords instance with the location inside the magnetosphere
-             optional      instead of a Coords instance, one can also provide a list with [BBo, L] combination
-        - model (str)    : MIN or MAX for solar cycle dependence
-        - fluxtype (str) : DIFF, RANGE, INT are possible types
-        - particles (str): e or p or electrons or protons
+    energy : float or list
+        Energy in MeV. For RANGE, pass ``[Emin, Emax]`` with Emin < Emax
+        to obtain the mean differential flux over the bin.
+    loci : spacepy.coordinates.Coords or list
+        Position with time information, or a pair ``[B/B0, L]``.
+    model : str, optional
+        Solar minimum ('min', default) or maximum ('max').
+    fluxtype : str, optional
+        Differential ('diff', default), bin-averaged ('range') or
+        integral ('int') flux.
+    particles : str, optional
+        Electrons ('e', default) or protons ('p').
 
     Returns
     -------
-        - float : flux from AE8/AP8 model
+    float
+        Flux from the AE8 or AP8 model.
+
+    Notes
+    -----
+    For RANGE, IRBEM divides the drop in integral flux by the bin width.
+    The result is NaN if either endpoint is unavailable. Interpolation
+    can occasionally make integral flux increase with energy, giving a
+    nonphysical negative differential or range flux. SpacePy returns
+    that value unchanged.
+
+    .. versionchanged:: 0.9.0
+        RANGE now passes both energy bounds to IRBEM.
 
     Examples
     --------
-    >>> spacepy.irbempy.get_aep8()
-
     >>> import spacepy.time as spt
     >>> import spacepy.coordinates as spc
     >>> import spacepy.irbempy as ib
@@ -1366,8 +1382,8 @@ def get_AEP8(energy, loci, model='min', fluxtype='diff', particles='e'):
     >>> y = spc.Coords([3,0,0], 'GEO', 'car', use_irbem=True)
     >>> y.ticks = t
     >>> energy = 1.0 #MeV
-    >>> ib.get_AEP8(energy, y, model='max')
-    1932209.4427359989
+    >>> round(ib.get_AEP8(energy, y, model='max'))
+    1932209
 
     """
     # find bad values and dimensions
@@ -1402,6 +1418,8 @@ def get_AEP8(energy, loci, model='min', fluxtype='diff', particles='e'):
     Nene = 1
     if whatf == 2:
         assert len(energy) == 2, 'Need energy range with this choice of fluxtype=RANGE'
+        if not energy[0] < energy[1]:
+            return np.float64(np.nan)
     ntmax = 1
 
     # build dummy OMNI dictionary for prep_irbem (AE/AP8 doesn't need these inputs)
@@ -1417,10 +1435,11 @@ def get_AEP8(energy, loci, model='min', fluxtype='diff', particles='e'):
         d_c = prep_ctypes(d)
         nene_max = d['nalp_max']
         ntime_max = d['ntime_max']
-        E_array_F = np.zeros((2, nene_max))
+        # IRBEM expects the two bounds of each energy bin to be adjacent.
+        E_array_F = np.zeros((2, nene_max), order='F')
         E_array_F[:, 0] = energy
 
-        flux = np.empty((ntime_max, nene_max), np.float64)
+        flux = np.empty((ntime_max, nene_max), np.float64, order='F')
         irbemlib.fly_in_nasa_aeap1(
             int4(ntmax), d_c['sysaxes'], int4(whichm), int4(whatf), int4(Nene),
             E_array_F.ctypes.data_as(ctypes.POINTER((real8 * 2) * nene_max)),
@@ -1434,14 +1453,14 @@ def get_AEP8(energy, loci, model='min', fluxtype='diff', particles='e'):
         d = prep_irbem(omnivals=dum_omni)
         nene_max = d['nalp_max']
         ntime_max = d['ntime_max']
-        E_array = np.zeros((2, nene_max))
+        E_array = np.zeros((2, nene_max), order='F')
         E_array[:, 0] = energy
         B_array = np.zeros(ntime_max)
         B_array[0] = BBo
         L_array = np.zeros(ntime_max)
         L_array[0] = L
         # now get the flux
-        flux = np.empty((ntime_max, nene_max), np.float64)
+        flux = np.empty((ntime_max, nene_max), np.float64, order='F')
         irbemlib.get_ae8_ap8_flux(
             int4(ntmax), int4(whichm), int4(whatf), int4(Nene),
             E_array.ctypes.data_as(ctypes.POINTER((real8 * 2) * nene_max)),
@@ -1452,9 +1471,9 @@ def get_AEP8(energy, loci, model='min', fluxtype='diff', particles='e'):
     else:
         print('Warning: coords need to be either a spacepy.coordinates.Coords instance or a list of [BBo, L]')
 
-    flux[np.where(np.isclose(flux, d['badval']))] = np.nan
-
-    return flux[0, 0]
+    # Only one position and energy channel were requested.
+    value = flux[0, 0]
+    return np.float64(np.nan) if np.isclose(value, d['badval']) else value
 
 
 class Shieldose2:

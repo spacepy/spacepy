@@ -561,7 +561,7 @@ class IRBEMTestsWithoutOMNI(unittest.TestCase):
         numpy.testing.assert_almost_equal(expected, actual, decimal=3)
 
     def test_get_AEP8_max(self):
-        """test get_AEP8 with 'MAX' model and 'RANGE' fluxtype"""
+        """test get_AEP8 with 'MAX' model and 'DIFF' fluxtype"""
         self.loci.ticks = self.ticks
         E = 2.0
         expected = 405349.88833790703
@@ -585,11 +585,25 @@ class IRBEMTestsWithoutOMNI(unittest.TestCase):
         numpy.testing.assert_almost_equal(expected, actual, decimal=3)
 
     def test_get_AEP8_range(self):
-        """test get_AEP8 with 'range' flux type"""
+        """Range flux is the drop in integral flux per MeV across the bin."""
         self.loci.ticks = self.ticks
-        E = [2.0, 3.0]
-        actual = ib.get_AEP8(E, self.loci, fluxtype='range')
-        self.assertTrue(np.isnan(actual))
+        emin, emax = 1., 3.
+        for loci, particles in ((self.loci[0], 'e'), ([1.2, 3.], 'p')):
+            with self.subTest(particles=particles):
+                low = ib.get_AEP8(emin, loci, fluxtype='int', particles=particles)
+                high = ib.get_AEP8(emax, loci, fluxtype='int', particles=particles)
+                actual = ib.get_AEP8([emin, emax], loci, fluxtype='range',
+                                      particles=particles)
+                self.assertTrue(np.isfinite(actual))
+                numpy.testing.assert_allclose(actual, (low - high) / (emax - emin))
+
+    def test_get_AEP8_invalid_range(self):
+        """An invalid bin or an energy above the AE8 limit gives NaN."""
+        for energy in ([2., 2.], [3., 2.], [2., 8.]):
+            with self.subTest(energy=energy):
+                actual = ib.get_AEP8(energy, [1.2, 3.], fluxtype='range')
+                self.assertIsInstance(actual, np.float64)
+                self.assertTrue(np.isnan(actual))
 
     def test_get_AEP8_int(self):
         """test get_AEP8 with 'int' flux type"""
