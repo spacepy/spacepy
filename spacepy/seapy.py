@@ -993,7 +993,7 @@ def sea_signif(obj1, obj2, test='KS', show=True, xquan = 'Time Since Epoch',
     try:
         assert test.upper() in keylist
     except:
-        raise NotImplementedError("Test "+self.dtype+" not implemented, only "+str(keylist))
+        raise NotImplementedError("Test "+test+" not implemented, only "+str(keylist))
 
     from scipy.stats import ks_2samp, mannwhitneyu
 
@@ -1010,9 +1010,9 @@ def sea_signif(obj1, obj2, test='KS', show=True, xquan = 'Time Since Epoch',
 
     if test.upper() == 'U':
         for x,y in zip(obj1.datacube.transpose(), obj2.datacube.transpose()):
-            tU, tprobU = mannwhitneyu(x, y)
+            tU, tprobU = mannwhitneyu(x, y, alternative='two-sided')
             S.append(tU)
-            prob.append(tprobU*2)
+            prob.append(tprobU)
 
     if len(xunits)<1:
         xlstr = '{0}'.format(xquan)
