@@ -231,12 +231,12 @@ def getMagnetopause(ticks, LTs=None, dbase='QDhourly'):
     >>> ticks = spt.Ticktock(['2002-01-01T12:00:00','2002-01-04T00:00:00'])
     >>> localtimes = [13,12,11]
     >>> emp.getMagnetopause(ticks, LTs=localtimes)
-    array([[[ 10.27674331,  -2.75364507],
+    array([[[ 10.27674331,   2.75364507],
         [ 10.52909163,   0.        ],
-        [ 10.27674331,   2.75364507]],
-       [[ 10.91791834,  -2.9254474 ],
+        [ 10.27674331,  -2.75364507]],
+       [[ 10.91791834,   2.9254474 ],
         [ 11.18712131,   0.        ],
-        [ 10.91791834,   2.9254474 ]]])
+        [ 10.91791834,  -2.9254474 ]]])
     >>> emp.getMPstandoff(ticks) #should give same result as getMagnetopause for 12LT
     array([ 10.52909163,  11.18712131])
     
@@ -266,7 +266,8 @@ def getMagnetopause(ticks, LTs=None, dbase='QDhourly'):
     r = np.zeros([len(ticks),len(LTs)])
     out = np.zeros([len(ticks),len(LTs), 2])
 
-    angs = (12.0-np.asanyarray(LTs))*15.0
+    # +Y GSE is towards dusk (18 LT)
+    angs = (np.asanyarray(LTs)-12.0)*15.0
 
     costheta = np.cos(np.deg2rad(angs))
     sintheta = np.sin(np.deg2rad(angs))
