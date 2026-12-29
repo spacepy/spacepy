@@ -8,6 +8,16 @@ This document presents user-visible changes in each release of SpacePy.
    :depth: 2
    :local:
 
+0.9 Series
+==========
+0.9.0 (2027-xx-xx)
+------------------
+Major bugfixes
+**************
+`~spacepy.empiricals.getMagnetopause` returned positions with the sign
+of Y\ :sub:`GSE` reversed, so that dawn local times were on the dusk side
+and vice versa. This has been fixed.
+
 0.8 Series
 ==========
 0.8.0 (2026-12-11)
