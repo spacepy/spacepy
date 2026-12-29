@@ -119,6 +119,15 @@ class empFunctionTests(unittest.TestCase):
         ans = em.getMagnetopause(self.ticks[0], dbase='Test')
         np.testing.assert_almost_equal(real_ans, ans)
 
+    def test_getMagnetopauseDawnDusk(self):
+        """getMagnetopause should put dawn at -Y GSE and dusk at +Y GSE"""
+        dawn, noon, dusk = em.getMagnetopause(
+            {'P': [2], 'Bz': [-2.4]}, LTs=[6, 12, 18])[0]
+        self.assertLess(dawn[1], -10)
+        self.assertGreater(dusk[1], 10)
+        np.testing.assert_allclose(dawn[1], -dusk[1])
+        np.testing.assert_allclose(noon, [9.96096838, 0], atol=1e-8)
+
     def test_getMPstandoffTicks(self):
         """getMPstandoff should give known results (regression)"""
         real_ans = np.array([ 10.31889392,  10.95526872,  10.22524928,  10.29643815,
