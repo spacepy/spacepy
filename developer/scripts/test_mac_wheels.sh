@@ -7,7 +7,7 @@ VERSIONS="3.7 3.8 3.9 3.10 3.11 3.12 3.13 3.14 3.15"
 for PYVER in ${=VERSIONS}
 do
     ENVNAME=spacepy${PYVER//.}
-    ~/opt/miniconda/bin/conda create -y -n ${ENVNAME} python=${PYVER}
+    ~/opt/miniconda/bin/conda create -y -n ${ENVNAME} --channel conda-forge python=${PYVER}
     source ~/opt/miniconda/bin/activate ${ENVNAME}
     # From local directory of wheels
     # This is not a valid version. This isn't how it's supposed to work, but

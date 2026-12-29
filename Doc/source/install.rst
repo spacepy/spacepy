@@ -112,9 +112,9 @@ via pip::
 
   pip install sphinx numpydoc
 
-They are also available via conda::
+They are also available via conda-forge::
 
-  conda install sphinx numpydoc
+  conda install --channel conda-forge sphinx numpydoc
 
 Compiling
 =========
