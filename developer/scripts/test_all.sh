@@ -45,7 +45,7 @@ do
     PIPLIST="${tmpTest[3]}"
     DEPSTRAT="${tmpTest[4]}"
     ENVNAME=py${PYVER//.}
-    ~/miniconda/bin/conda create -y -n ${ENVNAME} python=${PYVER}
+    ~/miniconda/bin/conda create -y -n ${ENVNAME} --channel conda-forge python=${PYVER}
     source ~/miniconda/bin/activate ${ENVNAME}
     # Get the preferred version of install tools, numpy's dependencies
     pip install --no-build-isolation ${PIP}

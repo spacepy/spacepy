@@ -15,16 +15,16 @@ set CONDA_FORCE_32_BIT=
 start /wait "" "%USERPROFILE%\Downloads\Miniconda3-latest-Windows-x86_64.exe" /InstallationType=JustMe /AddToPath=0 /RegisterPython=0 /NoRegistry=1 /S /D=%SYSTEMDRIVE%\Miniconda3
 :: base environment needs to be activated
 CALL "%SYSTEMDRIVE%\Miniconda3\Scripts\activate"
-CALL conda update -y conda
-CALL conda create -y -n py315 python=3.15
-CALL conda create -y -n py314 python=3.14
-CALL conda create -y -n py313 python=3.13
-CALL conda create -y -n py312 python=3.12
-CALL conda create -y -n py311 python=3.11
-CALL conda create -y -n py310 python=3.10
-CALL conda create -y -n py39 python=3.9
-CALL conda create -y -n py38 python=3.8
-CALL conda create -y -n py37 python=3.7
+CALL conda update -y --channel conda-forge conda
+CALL conda create -y -n py315 --channel conda-forge python=3.15
+CALL conda create -y -n py314 --channel conda-forge python=3.14
+CALL conda create -y -n py313 --channel conda-forge python=3.13
+CALL conda create -y -n py312 --channel conda-forge python=3.12
+CALL conda create -y -n py311 --channel conda-forge python=3.11
+CALL conda create -y -n py310 --channel conda-forge python=3.10
+CALL conda create -y -n py39 --channel conda-forge python=3.9
+CALL conda create -y -n py38 --channel conda-forge python=3.8
+CALL conda create -y -n py37 --channel conda-forge python=3.7
 
 
 FOR %%P in (37 38 39 310 311 312 313 314 315) DO CALL :installs %%P

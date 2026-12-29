@@ -40,9 +40,9 @@ Dependencies via conda
 
 Installation via ``pip`` will automatically install most Python
 dependencies (but not the :ref:`NASA CDF library <linux_CDF>`). They
-can also be installed from conda::
+can also be installed from conda-forge::
 
-  conda install numpy python-dateutil scipy matplotlib h5py
+  conda install --channel conda-forge numpy python-dateutil scipy matplotlib h5py
 
 .. _linux_dep_apt:
 

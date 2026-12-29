@@ -15,16 +15,16 @@ VERSIONS=(
 for PYVER in "${VERSIONS[@]}"
 do
     ENVNAME=spacepy${PYVER//.}
-    ~/miniconda/bin/conda create -y -n ${ENVNAME} python=${PYVER}
+    ~/miniconda/bin/conda create -y -n ${ENVNAME} --channel conda-forge python=${PYVER}
     source ~/miniconda/bin/activate ${ENVNAME}
     if [ ${PYVER} = "3.9" ]; then
-	conda install -y python-build wheel
+	conda install -y --channel conda-forge python-build wheel
 	BUILD=python-build
     elif [ ${PYVER} = "3.12" ]; then
-	conda install -y python-build wheel
+	conda install -y --channel conda-forge python-build wheel
 	BUILD=python-build
     else
-	conda install -y python-build wheel
+	conda install -y --channel conda-forge python-build wheel
 	BUILD=python-build
     fi
     rm -rf build

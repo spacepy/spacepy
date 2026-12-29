@@ -59,7 +59,7 @@ into ``opt``, e.g.::
 
 Install the Fortran compiler::
 
-  conda install gfortran
+  conda install --channel conda-forge gfortran
 
 If you do not have Xcode installed, you will be prompted with a
 message like "The xcrun command requires the command line developer
@@ -69,7 +69,7 @@ continuing.
 You may optionally install SpacePy dependencies via conda (otherwise
 they will be installed via ``pip``)::
 
-   conda install numpy python-dateutil scipy matplotlib h5py
+   conda install --channel conda-forge numpy python-dateutil scipy matplotlib h5py
 
 Finally, install SpacePy::
 

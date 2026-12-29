@@ -31,7 +31,7 @@ If a binary wheel is not available for your version of Python, ``pip``
 will try to compile SpacePy. The only supported compiler is
 ``mingw32``. Install it with::
 
-  conda install m2w64-gcc-fortran libpython
+  conda install --channel conda-forge m2w64-gcc-fortran libpython
 
 This is also required if installing from a source distribution or git checkout.
 
@@ -68,9 +68,9 @@ Dependencies via conda
 
 Installation via ``pip`` will automatically install most Python
 dependencies (but not the :ref:`NASA CDF library <windows_CDF>`).
-They can also be installed from conda::
+They can also be installed from conda-forge::
 
-  conda install numpy python-dateutil scipy matplotlib h5py
+  conda install --channel conda-forge numpy python-dateutil scipy matplotlib h5py
 
 Standalone dependencies
 =======================
@@ -87,6 +87,6 @@ easiest way is via pip::
 
   pip install sphinx numpydoc
 
-They are also available via conda::
+They are also available via conda-forge::
 
-  conda install sphinx numpydoc
+  conda install --channel conda-forge sphinx numpydoc
