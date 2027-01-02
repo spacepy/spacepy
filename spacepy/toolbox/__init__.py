@@ -1692,7 +1692,10 @@ def binHisto(data, verbose=False):
     # if nbins is 0, NaN or inf don't use the F-D rule just use sqrt(num) rule
     if binw == 0 or nbins == 0 or not np.isfinite(nbins) or nbins >= len(data)/2.:
         nbins = int(round(np.sqrt(len(data))))
-        binw = len(data)/nbins
+        # width of nbins equal bins over the data; like numpy.histogram,
+        # use a range of 1 if all values are the same
+        span = max(data) - min(data)
+        binw = (span if span > 0 else 1.) / nbins
         if verbose:
             print("Used sqrt rule")
     else:

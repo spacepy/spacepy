@@ -429,7 +429,7 @@ class SimpleFunctionTests(unittest.TestCase):
         real_ans = (21.47300748096567, 5.0)
         ans = tb.binHisto(input)
         self.assertEqual(ans, real_ans)
-        numpy.testing.assert_almost_equal(tb.binHisto([100]*10), (3.3333333333333335, 3.0))
+        numpy.testing.assert_almost_equal(tb.binHisto([100]*10), (1. / 3, 3.0))
         numpy.testing.assert_almost_equal(tb.binHisto([100]), (1.0, 1.0))
         realstdout = sys.stdout
         output = io.StringIO()
@@ -447,6 +447,15 @@ class SimpleFunctionTests(unittest.TestCase):
         output.close()
         self.assertEqual(result, "Used F-D rule\n")
         sys.stdout = realstdout
+
+    def test_binHisto_sqrt_width(self):
+        """binHisto width should span the data range when using sqrt rule"""
+        # One outlier makes the F-D rule ask for too many bins,
+        # so binHisto falls back to sqrt(101) = 10 bins over 0 to 1000
+        data = [0.] * 50 + [1.] * 50 + [1000.]
+        binw, nbins = tb.binHisto(data)
+        self.assertEqual(10, nbins)
+        numpy.testing.assert_almost_equal(binw, 100.)
 
     def testBootHisto(self):
         """Bootstrap histogram known output for known input"""
